@@ -259,6 +259,7 @@ fn waterInscatter(y:f32,dir:vec3f)->vec3f{
   let mu=dot(dir,G.sunW.xyz);
   c+=vec3f(0.55,0.8,1.0)*E*hg(mu,0.7)*0.035*(1.0+1.2*lag);            // forward scattering toward the sun
   c+=vec3f(0.75,0.92,1.0)*E*hg(mu,0.93)*0.05;           // tight sun halo seen looking up
+  c=mix(c,c*vec3f(0.85,1.18,1.08),0.45*smoothstep(-28.0,-5.0,yy)); // v44: shallow water leans turquoise like the reference
   return c*G.sun.w;}
 /* fog an already lit colour along the camera->p ray (handles camera above or below the surface) */
 fn applyWater(col:vec3f,p:vec3f,dist:f32)->vec3f{
@@ -337,7 +338,8 @@ fn shade(alb:vec3f,n:vec3f,p:vec3f,ao:f32,spec:f32,trans:f32)->vec3f{
   let ndl=max(dot(n,L),0.0);
   let ca=select(0.0,causticAt(p),p.y<0.0);
   let sl=sunLightAt(p.y);
-  var direct=sl*(ndl*(0.75+ca)+trans*max(-dot(n,L),0.0)*0.55)*sh;
+  var direct=sl*(ndl*(0.75+ca*1.35)+ // v44: livelier caustic net on sunlit sand
+  trans*max(-dot(n,L),0.0)*0.55)*sh;
   let hemi=mix(0.35,1.0,n.y*0.5+0.5);
   let amb=ambientAt(p.y)*hemi*ao;
   let v=normalize(G.cam.xyz-p);let hv=normalize(L+v);
@@ -1130,7 +1132,7 @@ fn xform(v:VI,iid:u32,shadow:bool)->VO{
   {let mg=smoothstep(0.15,0.45,min(alb.r,alb.b)-alb.g);alb*=1.0-0.38*mg;} // hot magenta reads lit, not emissive
   if(coral){let shd=1.0-smoothstep(3.0,10.0,-i.wp.y);alb*=mix(mix(0.4,0.65,shd),1.0,smoothstep(0.4,0.95,i.a.y));alb=max(mix(vec3f(dot(alb,vec3f(0.3,0.55,0.15))),alb,1.4),vec3f(0.0));{let l2=dot(alb,vec3f(0.3,0.55,0.15));let mx=max(alb.r,max(alb.g,alb.b));let sa=(mx-min(alb.r,min(alb.g,alb.b)))/max(mx,1e-3);alb=mix(alb,vec3f(l2),clamp((sa-0.88)/max(sa,1e-3),0.0,0.6)); // v40: Yumi wants more vivid (still no neon)
     let sa2=max(sa,0.04);if(sa2<0.6){alb=max(mix(vec3f(l2),alb,min(0.6/sa2,2.6)),vec3f(0.0));} // pastel, not bleached: lift weak colour to swatch saturation
-    let mx2=max(alb.r,max(alb.g,alb.b));alb*=min(1.0,select(select(0.88,0.68,u32(S.mt.z)==6u||u32(S.mt.z)==29u),0.62,S.mat==6u)/max(mx2,1e-3));if(S.mat==6u){alb=max(mix(vec3f(dot(alb,vec3f(0.3,0.55,0.15))),alb,1.3),vec3f(0.0));}}} // soft-coral caps stay Pink Mist under the sun, not cream // keep reef colours vivid // darker shaded bases, lit growing tips
+    let mx2=max(alb.r,max(alb.g,alb.b));alb*=min(1.0,select(select(0.94,0.76,u32(S.mt.z)==6u||u32(S.mt.z)==29u),0.7,S.mat==6u)/max(mx2,1e-3));if(S.mat==6u){alb=max(mix(vec3f(dot(alb,vec3f(0.3,0.55,0.15))),alb,1.3),vec3f(0.0));}}} // soft-coral caps stay Pink Mist under the sun, not cream // keep reef colours vivid // darker shaded bases, lit growing tips
   if(coral){let dn=smoothstep(0.05,-0.6,ng.y)*select(0.35,0.75,S.kind==3u||u32(S.mt.z)==11u); // shaded undersides: dull brown tissue, no pale plate bottoms
     alb=mix(alb,vec3f(0.19,0.09,0.11)*(0.8+0.4*mot),dn);ao*=1.0-dn*0.4;}
   n=bumpN(n,i.wp,hgt,bk*kf);
@@ -1502,10 +1504,18 @@ fn fpa()->vec4f{return FPu.a;}
   c+=textureSampleLevel(bloom,smp,uv,0.0).rgb*FPu.a.y;
   c*=FPu.a.x;
   // gentle saturation lift under water
-  let l=dot(c,vec3f(0.2126,0.7152,0.0722));c=mix(vec3f(l),c,1.0+0.4*FPu.a.w); // v34: Yumi wants a brighter, more colourful, clearer reef (pastel hues kept, just less grey)
+  let l=dot(c,vec3f(0.2126,0.7152,0.0722));let w0=smoothstep(0.0,0.15,(min(c.g,c.b)-c.r)/max(max(c.g,c.b),1e-4));c=mix(vec3f(l),c,1.0+FPu.a.w*mix(0.65,0.4,w0)); // v44: objects get more, water/fog less // v34: Yumi wants a brighter, more colourful, clearer reef (pastel hues kept, just less grey)
   c=aces(c);
   c=mix(c,c*c*(3.0-2.0*c),0.5); // contrast S-curve (v34: softer, so the shadows stop reading grey-dark)
-  c=max(c-vec3f(0.012),vec3f(0.0))*1.012; // crush the low end a touch: crevices read near-black navy, not milky
+  c=max(c-vec3f(0.012),vec3f(0.0))*1.012;
+  { // v44 (Yumi 2026-12-09, reference yumi-1209/vivid.png): vibrance after the tone curve. Dull pixels gain the most, already-vivid ones barely move, and nothing passes a saturation ceiling, so it never turns neon
+    let mx=max(c.r,max(c.g,c.b));let mn=min(c.r,min(c.g,c.b));let s=(mx-mn)/max(mx,1e-4);
+    let wat=smoothstep(0.0,0.12,min(c.g,c.b)-c.r); // blue/cyan water and fog: keep its own colour, only objects get the boost
+    let k=mix(0.25,1.1,FPu.a.w)*(1.0-s)*smoothstep(0.03,0.15,mx)*(1.0-smoothstep(0.7,0.95,mx))*(1.0-0.85*wat); // highlights get less, so bright corals keep their shading
+    let lv=dot(c,vec3f(0.2126,0.7152,0.0722));var v=mix(vec3f(lv),c,1.0+k);
+    let mx2=max(v.r,max(v.g,v.b));let mn2=min(v.r,min(v.g,v.b));let s2=(mx2-mn2)/max(mx2,1e-4);
+    let cap=max(s,mix(0.9,0.72,wat));if(s2>cap){v=mix(vec3f(mx2),v,cap/s2);} // water never above ~0.72 saturation (reference ~0.6): no electric cyan
+    c=max(v,vec3f(0.0));} // crush the low end a touch: crevices read near-black navy, not milky
   let vig=1.0-smoothstep(0.4,0.98,length(dc*vec2f(1.15,1.0)))*0.28;c*=vig;
   c=pow(c,vec3f(1.0/2.2));
   c+=(hh(uv*1000.0+FPu.a.z)-0.5)/255.0*1.5;
@@ -3013,7 +3023,7 @@ struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f};
     const lz=-(lv0[2]*lc[0]+lv0[6]*lc[1]+lv0[10]*lc[2]+lv0[14]);const cxs=cx+sx,cys=cyy+sy2;const lp=m4.ortho(cxs-R,cxs+R,cys-R,cys+R,lz-120,lz+200);const svp=m4.mul(lp,lv0);
     const shNow=!lastSvp||qKey==='ultra'||(frame&1)===0;if(shNow)lastSvp=svp; // shadows refresh every other frame (sampled with the matrix they were rendered with)
     // exposure: open up a little as the light fades with depth
-    const tgtE=under?(1.05+Math.min(-cam[1],40)*.022)*1.2:.85;expo=lerp(expo,tgtE,1-Math.exp(-dt*1.5));
+    const tgtE=under?(1.05+Math.min(-cam[1],40)*.022)*1.42:.85; // v44: a little brighter under waterexpo=lerp(expo,tgtE,1-Math.exp(-dt*1.5));
     const fill=(arr,vpM,camP)=>{arr.set(vpM,0);arr.set(m4.inv(vpM),16);arr.set(lastSvp,32);arr.set([camP[0],camP[1],camP[2],time],48);arr.set([SUN[0],SUN[1],SUN[2],1.0],52);
       arr.set([SUNW[0],SUNW[1],SUNW[2],under?1:0],56);arr.set([W,Hh,1/W,1/Hh],60);arr.set([expo,WAVE_AMP,frame%1024,Q.det??1],64);arr.set([fwd[0],fwd[1],fwd[2],1],68);arr.set([lc[0],lc[2],R,1.0],72);if(camP===cam&&under&&lampOn){const up0=[0,1,0],rt=v3.norm(v3.cross(fwd,up0)),cu=v3.cross(rt,fwd);arr.set([5.5,Math.cos(1.2),Math.cos(.5),.5],76);arr.set([...v3.add(cam,v3.mul(cu,.35)),1],80);arr.set([...v3.norm(v3.sub(fwd,v3.mul(cu,.45))),0],84);}else arr.set([0,0,0,0,0,0,0,0,0,0,0,0],76);};
     fill(gArr,vp,cam);device.queue.writeBuffer(gCam,0,gArr);
