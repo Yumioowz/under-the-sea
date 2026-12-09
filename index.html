@@ -239,7 +239,7 @@ fn causticAt(p:vec3f)->f32{
   let inB=1.0-smoothstep(ATLR,ATLRIM+10.0,length(p.xz-ATLC)); // the Atlantis basin keeps crisper, stronger caustics
   let blur=clamp(d/28.0,0.0,1.0)*mix(1.0,0.42,inB);let t=G.cam.w;
   let c=caustic(s*mix(0.42,0.36,inB),t*0.8,blur);
-  return c*G.shc.w*mix(0.9,0.25,blur)*mix(1.0,1.5,inB)*smoothstep(0.0,0.6,d);}
+  return c*G.shc.w*mix(0.9,0.25,blur)*mix(1.0,1.15,inB)*smoothstep(0.0,0.6,d);}
 
 /* ---------- water optics (Beer-Lambert, per channel) ---------- */
 const KEXT=vec3f(0.074,0.024,0.012); // red:blue = 10x (checklist), a bit more red survives at reef distances      // extinction along the view ray (red dies first: ~15 m -> blue-green silhouettes)
@@ -1504,14 +1504,15 @@ fn fpa()->vec4f{return FPu.a;}
   c+=textureSampleLevel(bloom,smp,uv,0.0).rgb*FPu.a.y;
   c*=FPu.a.x;
   // gentle saturation lift under water
-  let l=dot(c,vec3f(0.2126,0.7152,0.0722));let w0=smoothstep(0.0,0.15,(min(c.g,c.b)-c.r)/max(max(c.g,c.b),1e-4));c=mix(vec3f(l),c,1.0+FPu.a.w*mix(0.65,0.4,w0)); // v44: objects get more, water/fog less // v34: Yumi wants a brighter, more colourful, clearer reef (pastel hues kept, just less grey)
+  let l=dot(c,vec3f(0.2126,0.7152,0.0722));let w0=smoothstep(0.0,0.15,(min(c.g,c.b)-c.r)/max(max(c.g,c.b),1e-4));c=mix(vec3f(l),c,1.0+FPu.a.w*mix(0.95,0.4,w0)); // v44: objects get more, water/fog less // v34: Yumi wants a brighter, more colourful, clearer reef (pastel hues kept, just less grey)
   c=aces(c);
-  c=mix(c,c*c*(3.0-2.0*c),0.5); // contrast S-curve (v34: softer, so the shadows stop reading grey-dark)
+  c=mix(c,c*c*(3.0-2.0*c),mix(0.5,0.2,FPu.a.w)); // v45: softer under water (Yumi: reference is brighter, lower contrast) // contrast S-curve (v34: softer, so the shadows stop reading grey-dark)
   c=max(c-vec3f(0.012),vec3f(0.0))*1.012;
+  {let m0=max(c.r,max(c.g,c.b));let wl=smoothstep(0.0,0.12,min(c.g,c.b)-c.r);let m1=min(m0,1.0);let m2=(m1+1.25*FPu.a.w*(1.0-0.55*wl)*m1*(1.0-m1)*(1.0-m1)*smoothstep(0.04,0.3,m1))*(1.0-0.06*FPu.a.w*smoothstep(0.75,1.0,m1));c=c*(m2/max(m0,1e-4));} // v45: lift shadows and mid-tones, roll highlights off (brighter without glare)
   { // v44 (Yumi 2026-12-09, reference yumi-1209/vivid.png): vibrance after the tone curve. Dull pixels gain the most, already-vivid ones barely move, and nothing passes a saturation ceiling, so it never turns neon
     let mx=max(c.r,max(c.g,c.b));let mn=min(c.r,min(c.g,c.b));let s=(mx-mn)/max(mx,1e-4);
     let wat=smoothstep(0.0,0.12,min(c.g,c.b)-c.r); // blue/cyan water and fog: keep its own colour, only objects get the boost
-    let k=mix(0.25,1.1,FPu.a.w)*(1.0-s)*smoothstep(0.03,0.15,mx)*(1.0-smoothstep(0.7,0.95,mx))*(1.0-0.85*wat); // highlights get less, so bright corals keep their shading
+    let k=mix(0.25,1.3,FPu.a.w)*(1.0-s)*smoothstep(0.03,0.15,mx)*(1.0-smoothstep(0.7,0.95,mx))*(1.0-0.85*wat); // highlights get less, so bright corals keep their shading
     let lv=dot(c,vec3f(0.2126,0.7152,0.0722));var v=mix(vec3f(lv),c,1.0+k);
     let mx2=max(v.r,max(v.g,v.b));let mn2=min(v.r,min(v.g,v.b));let s2=(mx2-mn2)/max(mx2,1e-4);
     let cap=max(s,mix(0.9,0.72,wat));if(s2>cap){v=mix(vec3f(mx2),v,cap/s2);} // water never above ~0.72 saturation (reference ~0.6): no electric cyan
@@ -3023,7 +3024,9 @@ struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f};
     const lz=-(lv0[2]*lc[0]+lv0[6]*lc[1]+lv0[10]*lc[2]+lv0[14]);const cxs=cx+sx,cys=cyy+sy2;const lp=m4.ortho(cxs-R,cxs+R,cys-R,cys+R,lz-120,lz+200);const svp=m4.mul(lp,lv0);
     const shNow=!lastSvp||qKey==='ultra'||(frame&1)===0;if(shNow)lastSvp=svp; // shadows refresh every other frame (sampled with the matrix they were rendered with)
     // exposure: open up a little as the light fades with depth
-    const tgtE=under?(1.05+Math.min(-cam[1],40)*.022)*1.42:.85; // v44: a little brighter under waterexpo=lerp(expo,tgtE,1-Math.exp(-dt*1.5));
+    const akE=1-smooth(ATL.rim,ATL.rim+50,Math.hypot(cam[0]-ATL.x,cam[2]-ATL.z)),owE=smooth(25,60,cam[2]-reefEdgeJS(cam[0])); // v45 (Yumi): open water and Atlantis were glaring
+    const tgtE=under?(0.94+Math.min(-cam[1],40)*.008)*(1+.0*akE)*(1-.32*owE):1.0; // v45: calibrated to the look Yumi reviewed (v44 had this lerp swallowed by a comment, so expo stayed 1)
+    expo=TEST?tgtE:lerp(expo,tgtE,1-Math.exp(-dt*1.5));
     const fill=(arr,vpM,camP)=>{arr.set(vpM,0);arr.set(m4.inv(vpM),16);arr.set(lastSvp,32);arr.set([camP[0],camP[1],camP[2],time],48);arr.set([SUN[0],SUN[1],SUN[2],1.0],52);
       arr.set([SUNW[0],SUNW[1],SUNW[2],under?1:0],56);arr.set([W,Hh,1/W,1/Hh],60);arr.set([expo,WAVE_AMP,frame%1024,Q.det??1],64);arr.set([fwd[0],fwd[1],fwd[2],1],68);arr.set([lc[0],lc[2],R,1.0],72);if(camP===cam&&under&&lampOn){const up0=[0,1,0],rt=v3.norm(v3.cross(fwd,up0)),cu=v3.cross(rt,fwd);arr.set([5.5,Math.cos(1.2),Math.cos(.5),.5],76);arr.set([...v3.add(cam,v3.mul(cu,.35)),1],80);arr.set([...v3.norm(v3.sub(fwd,v3.mul(cu,.45))),0],84);}else arr.set([0,0,0,0,0,0,0,0,0,0,0,0],76);};
     fill(gArr,vp,cam);device.queue.writeBuffer(gCam,0,gArr);
@@ -3032,8 +3035,8 @@ struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f};
     setView(viewC,vp,cam,Math.max(Q.lod,1),false); // v40: reach never shrinks with quality / auto density (it was down to ~20 m on auto-medium: corals popped in right in front of you); cost is handled by far thinning + far LODsetView(viewS,svp,cam,R*1.1,true);
     device.queue.writeBuffer(ARGc,0,argTmpl);device.queue.writeBuffer(ARGs,0,argTmplS);
     updateGroups(dt,time);device.queue.writeBuffer(simU,0,new Float32Array([cam[0],cam[1],cam[2],dt]));device.queue.writeBuffer(simT,0,new Float32Array([fishTotal,time,0,0]));
-    {const ak=1-smooth(ATL.rim,ATL.rim+50,Math.hypot(cam[0]-ATL.x,cam[2]-ATL.z));device.queue.writeBuffer(raysU,0,new Float32Array([Q.rays,70,.08*(1+1.3*ak),0]));}device.queue.writeBuffer(snowU,0,new Float32Array([Q.snow,30,0,0]));
-    device.queue.writeBuffer(finalU,0,new Float32Array([1,.055,frame%100,under?1:0,aoDebug?1:0,0,0,0]));
+    {const ak=1-smooth(ATL.rim,ATL.rim+50,Math.hypot(cam[0]-ATL.x,cam[2]-ATL.z));device.queue.writeBuffer(raysU,0,new Float32Array([Q.rays,70,.08*(1+.55*ak),0]));}device.queue.writeBuffer(snowU,0,new Float32Array([Q.snow,30,0,0]));
+    device.queue.writeBuffer(finalU,0,new Float32Array([expo,.055,frame%100,under?1:0,aoDebug?1:0,0,0,0]));
 
     const nearAtl=Math.hypot(cam[0]-ATL.x,cam[2]-ATL.z)<ATL.rim+260;
     const e=device.createCommandEncoder();
