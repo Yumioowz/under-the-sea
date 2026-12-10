@@ -161,7 +161,7 @@ function lathe(prof,segs,o={}){if(LO)segs=Math.max(8,Math.round(segs/2.5));const
     if(o.deform)p=o.deform(p[0],p[1],p[2],an,t);m.v(p,col(t,an,p),aux(t,an,p));}}
   const W=segs+1;for(let i=0;i<prof.length-1;i++)for(let j=0;j<segs;j++){const a=i*W+j,b=a+1,c=a+W,d=c+1;m.i.push(a,b,c,b,d,c);}
   return m.normals();}
-function icosphere(sub,o={}){if(LO)sub=Math.max(0,sub-(sub>=4?2:1)); // far LOD: big domes 4->2, small lobes/beads 1->0 (20 tris)
+function icosphere(sub,o={}){if(LO)sub=Math.max(0,sub-1); // far LOD: big domes 4->2, small lobes/beads 1->0 (20 tris)
  const t=(1+Math.sqrt(5))/2;let V=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]].map(v3.norm);
   let F=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
   for(let s=0;s<sub;s++){const cache={},mid=(a,b)=>{const k=a<b?a+'_'+b:b+'_'+a;if(cache[k]!==undefined)return cache[k];V.push(v3.norm(v3.mul(v3.add(V[a],V[b]),.5)));return cache[k]=V.length-1;};
@@ -259,7 +259,7 @@ fn waterInscatter(y:f32,dir:vec3f)->vec3f{
   let mu=dot(dir,G.sunW.xyz);
   c+=vec3f(0.55,0.8,1.0)*E*hg(mu,0.7)*0.035*(1.0+1.2*lag);            // forward scattering toward the sun
   c+=vec3f(0.75,0.92,1.0)*E*hg(mu,0.93)*0.05;           // tight sun halo seen looking up
-  c=mix(c,c*vec3f(0.85,1.18,1.08),0.45*smoothstep(-28.0,-5.0,yy)); // v44: shallow water leans turquoise like the reference
+  c=mix(c,c*vec3f(0.86,1.08,1.12),0.45*smoothstep(-28.0,-5.0,yy)); // v44: shallow water leans turquoise like the reference
   return c*G.sun.w;}
 /* fog an already lit colour along the camera->p ray (handles camera above or below the surface) */
 fn applyWater(col:vec3f,p:vec3f,dist:f32)->vec3f{
@@ -338,7 +338,8 @@ fn shade(alb:vec3f,n:vec3f,p:vec3f,ao:f32,spec:f32,trans:f32)->vec3f{
   let ndl=max(dot(n,L),0.0);
   let ca=select(0.0,causticAt(p),p.y<0.0);
   let sl=sunLightAt(p.y);
-  var direct=sl*(ndl*(0.75+ca*1.35)+ // v44: livelier caustic net on sunlit sand
+  let slc=mix(sl,vec3f(dot(sl,vec3f(0.3,0.55,0.15)))*vec3f(0.97,1.0,1.04),0.4); // v46: caustic net is whiter, never a cream-lime web
+  var direct=(sl*ndl*0.8+slc*ndl*ca*0.95+sl* // v44: livelier caustic net on sunlit sand
   trans*max(-dot(n,L),0.0)*0.55)*sh;
   let hemi=mix(0.35,1.0,n.y*0.5+0.5);
   let amb=ambientAt(p.y)*hemi*ao;
@@ -540,7 +541,8 @@ fn tnorm(xz:vec2f,e:f32)->vec3f{let a=terrSample(xz+vec2f(e,0)).x;let b=terrSamp
   let sp=vn2(p.xz*9.0);let mot=fbm2(p.xz*0.9,4);
   var sand=vec3f(0.18,0.157,0.127)*(0.86+0.2*mot)*(0.94+0.12*sp);
   sand=mix(sand,sand*vec3f(1.3,1.25,1.15),smoothstep(0.55,0.8,fbm2(p.xz*0.07,3))*0.5); // soft lighter drifts, never pale mint blotches
-  sand*=mix(1.0,1.06,smoothstep(-12.0,-5.0,p.y));sand+=vec3f(0.03,0.03,0.02)*rp*rfade;
+  sand*=mix(vec3f(1.0),vec3f(1.6,1.1,1.1),smoothstep(-12.0,-4.0,p.y)); // v46: shallow sand warm pale cream (pre-compensates the red the water takes), not grey-mint
+  sand+=vec3f(0.03,0.03,0.02)*rp*rfade;
   var rk=mix(vec3f(0.31,0.26,0.22),vec3f(0.42,0.33,0.26),mot);
   rk=mix(rk,mix(vec3f(0.5,0.38,0.34),vec3f(0.56,0.45,0.32),fbm2(p.xz*0.5+vec2f(2.0,9.0),2)),smoothstep(0.45,0.7,fbm2(p.xz*0.18+vec2f(17.0,5.0),3))*0.3); // v37: warm tan, barely blush; v35: blush / caramel coralline patches so bare rock never reads mint-grey
   let steep=1.0-smoothstep(0.55,0.85,n.y);
@@ -1073,7 +1075,7 @@ fn xform(v:VI,iid:u32,shadow:bool)->VO{
     let cl=dot(col,vec3f(0.3,0.55,0.15));let gd=smoothstep(0.05,0.3,col.g-max(col.r,col.b));let md=smoothstep(0.35,0.7,min(col.r,col.b)-col.g);
     col=mix(col,vec3f(cl)*vec3f(1.05,1.0,0.8),clamp(0.45*gd,0.0,0.45));col=mix(col,vec3f(cl),0.25*md);}
   o.c=vec4f(col,pk.w*v.a.y);
-  var ao=v.a.y;
+  var ao=mix(v.a.y,1.0,0.22); // v46: softer baked base shading (Yumi: fewer coral shadows)
   if(!shadow){ao*=mix(1.0,terrSample(inst.p.xz).y,0.65);}
   o.a=vec2f(v.a.x,ao);o.lp=v.p*vec3f(1.0)+vec3f(inst.r.y);
   return o;}
@@ -1428,7 +1430,7 @@ fn ign(p:vec2f)->f32{return fract(52.9829189*fract(dot(p,vec2f(0.06711056,0.0058
     let d2=textureLoad(dep,vec2i(uv*dim),0);
     let q=wpos(uv,d2);let dq=distance(q,G.cam.xyz);let dsm=distance(s,G.cam.xyz);
     if(dq<dsm-0.04-0.03*R){occ+=smoothstep(0.0,1.0,R/max(distance(p,q),1e-3));}}
-  var ao=clamp(1.0-occ/f32(N)*3.8,0.0,1.0);ao*=ao; // stronger contact darkening: coral bases and crevices must read dark
+  var ao=clamp(1.0-occ/f32(N)*3.0,0.0,1.0);ao=mix(ao,ao*ao,0.5); // v46: softer // stronger contact darkening: coral bases and crevices must read dark
   return vec4f(mix(ao,1.0,smoothstep(40.0,60.0,dc)));}
 `;
 // depth-aware separable blur of the half-res AO
@@ -1499,23 +1501,24 @@ fn fpa()->vec4f{return FPu.a;}
   // v37: AO as a per-pixel ratio from the un-filtered pixel (the old bilinear 'c - amb*(1-ao)' over-subtracted on silhouettes -> black dots that crawled as the camera moved)
   let aoV=aoUp(uv);let pxA=vec2i(uv*vec2f(textureDimensions(ambT)));
   let ambP=textureLoad(ambT,pxA,0).rgb;let cP=textureLoad(hdr,pxA,0).rgb;
-  c*=clamp(vec3f(1.0)-ambP*(1.0-aoV)/max(cP,vec3f(1e-4)),vec3f(0.3),vec3f(1.0));
+  c*=clamp(vec3f(1.0)-ambP*(1.0-aoV)/max(cP,vec3f(1e-4)),vec3f(0.45),vec3f(1.0));
   if(FPu.b.x>0.5){return vec4f(vec3f(pow(aoV,1.0/2.2)),1.0);} // AO debug view (O key)
   c+=textureSampleLevel(bloom,smp,uv,0.0).rgb*FPu.a.y;
   c*=FPu.a.x;
   // gentle saturation lift under water
-  let l=dot(c,vec3f(0.2126,0.7152,0.0722));let w0=smoothstep(0.0,0.15,(min(c.g,c.b)-c.r)/max(max(c.g,c.b),1e-4));c=mix(vec3f(l),c,1.0+FPu.a.w*mix(0.95,0.4,w0)); // v44: objects get more, water/fog less // v34: Yumi wants a brighter, more colourful, clearer reef (pastel hues kept, just less grey)
+  let l=dot(c,vec3f(0.2126,0.7152,0.0722));let w0=smoothstep(0.0,0.15,(min(c.g,c.b)-c.r)/max(max(c.g,c.b),1e-4));let lime0=smoothstep(0.0,0.06,min(c.g,c.r*1.3)-c.b)*smoothstep(-0.06,0.04,c.g-c.r);c=mix(vec3f(l),c,1.0+FPu.a.w*mix(0.92,0.4,w0)*(1.0-0.9*lime0)); // v46: greenish sand/rubble is not boosted toward lime // v44: objects get more, water/fog less // v34: Yumi wants a brighter, more colourful, clearer reef (pastel hues kept, just less grey)
   c=aces(c);
-  c=mix(c,c*c*(3.0-2.0*c),mix(0.5,0.2,FPu.a.w)); // v45: softer under water (Yumi: reference is brighter, lower contrast) // contrast S-curve (v34: softer, so the shadows stop reading grey-dark)
+  c=mix(c,c*c*(3.0-2.0*c),mix(0.5,0.08,FPu.a.w)); // v45: softer under water (Yumi: reference is brighter, lower contrast) // contrast S-curve (v34: softer, so the shadows stop reading grey-dark)
   c=max(c-vec3f(0.012),vec3f(0.0))*1.012;
-  {let m0=max(c.r,max(c.g,c.b));let wl=smoothstep(0.0,0.12,min(c.g,c.b)-c.r);let m1=min(m0,1.0);let m2=(m1+1.25*FPu.a.w*(1.0-0.55*wl)*m1*(1.0-m1)*(1.0-m1)*smoothstep(0.04,0.3,m1))*(1.0-0.06*FPu.a.w*smoothstep(0.75,1.0,m1));c=c*(m2/max(m0,1e-4));} // v45: lift shadows and mid-tones, roll highlights off (brighter without glare)
+  {let m0=max(c.r,max(c.g,c.b));let wl=smoothstep(0.0,0.12,min(c.g,c.b)-c.r);let m1=min(m0,1.0);let m2=(m1+1.25*FPu.a.w*(1.0-0.55*wl)*m1*(1.0-m1)*(1.0-m1)*smoothstep(0.0,0.2,m1))*(1.0-0.06*FPu.a.w*smoothstep(0.75,1.0,m1));c=c*(m2/max(m0,1e-4));} // v45: lift shadows and mid-tones, roll highlights off (brighter without glare)
   { // v44 (Yumi 2026-12-09, reference yumi-1209/vivid.png): vibrance after the tone curve. Dull pixels gain the most, already-vivid ones barely move, and nothing passes a saturation ceiling, so it never turns neon
     let mx=max(c.r,max(c.g,c.b));let mn=min(c.r,min(c.g,c.b));let s=(mx-mn)/max(mx,1e-4);
     let wat=smoothstep(0.0,0.12,min(c.g,c.b)-c.r); // blue/cyan water and fog: keep its own colour, only objects get the boost
-    let k=mix(0.25,1.3,FPu.a.w)*(1.0-s)*smoothstep(0.03,0.15,mx)*(1.0-smoothstep(0.7,0.95,mx))*(1.0-0.85*wat); // highlights get less, so bright corals keep their shading
+    // v46: objects never go neon (sat above .86 is compressed), lime pulled back
+    let lime=smoothstep(0.02,0.12,min(c.g,c.r*1.25)-c.b)*smoothstep(-0.1,0.05,c.g-c.r);let k=(1.0-0.85*lime)*mix(0.25,1.15,FPu.a.w)*(1.0-s)*smoothstep(0.03,0.15,mx)*(1.0-smoothstep(0.7,0.95,mx))*(1.0-0.85*wat); // highlights get less, so bright corals keep their shading
     let lv=dot(c,vec3f(0.2126,0.7152,0.0722));var v=mix(vec3f(lv),c,1.0+k);
     let mx2=max(v.r,max(v.g,v.b));let mn2=min(v.r,min(v.g,v.b));let s2=(mx2-mn2)/max(mx2,1e-4);
-    let cap=max(s,mix(0.9,0.72,wat));if(s2>cap){v=mix(vec3f(mx2),v,cap/s2);} // water never above ~0.72 saturation (reference ~0.6): no electric cyan
+    let cap=mix(clamp(s,0.8,0.86)*(1.0-0.2*lime*FPu.a.w),max(s,0.72),wat);if(s2>cap){v=mix(vec3f(mx2),v,cap/s2);} // water never above ~0.72 saturation (reference ~0.6): no electric cyan
     c=max(v,vec3f(0.0));} // crush the low end a touch: crevices read near-black navy, not milky
   let vig=1.0-smoothstep(0.4,0.98,length(dc*vec2f(1.15,1.0)))*0.28;c*=vig;
   c=pow(c,vec3f(1.0/2.2));
@@ -2613,7 +2616,7 @@ async function main(){
   setLoad('Growing corals, seagrass and rocks…',.15);await tick();
   const genQ=QUAL[genKey];
   const SP=SPECIES.map((s,i)=>{srand(1000+i*77);const m=s.mesh();const pk=m.pack();let crh=0,cht=0;for(let k=0;k<m.p.length;k+=3){crh=Math.max(crh,Math.hypot(m.p[k],m.p[k+2]));cht=Math.max(cht,m.p[k+1]);}srand(1000+i*77);LO=true;const mf=s.mesh();LO=false;const pf=mf.pack();
-    const near={GRASS:0}[s.kind]??(s.near??15);
+    const near={GRASS:0}[s.kind]??(s.near??([K.ROCK,K.BOULDER,K.BRAIN,K.SLAB,K.TABLE].includes(s.kind)?38:15)); // v46: big hard shapes swap to the far mesh only deep in the haze (Yumi: rocks jumped)
     return {...s,idx:i,near,maxD:s.scatter?s.maxD:Math.min(s.maxD,s.kind===K.ROCK||s.kind===K.BOULDER||s.kind===K.SLAB?92:85),lod:s.scatter?s.lod:Math.min(s.lod,Math.min(s.maxD,s.kind===K.ROCK||s.kind===K.BOULDER||s.kind===K.SLAB?92:85)*.8),cand:Math.floor(s.cand*genQ.cand*(s.mat!==1&&s.mat!==4&&!s.scatter&&s.rect[3]<=60?1.5:1)),pk,pf,R:m.bounds(),crh,cht,vb:mkBuf(pk.vb.byteLength,U.VERTEX,pk.vb),ib:mkBuf(pk.ib.byteLength,U.INDEX,pk.ib),vbF:mkBuf(pf.vb.byteLength,U.VERTEX,pf.vb),ibF:mkBuf(pf.ib.byteLength,U.INDEX,pf.ib)};});
   const NS=SP.length;
   const CNT=mkBuf(NS*4,U.STORAGE|U.COPY_SRC);
