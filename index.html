@@ -322,6 +322,7 @@ fn encrust(base:vec3f,q:vec3f,up:f32)->vec3f{
   return mix(base,c,cover*0.5);} // muted crust: no map-shaped blotches
 /* main-pass MRT: colour, world normal, and the ambient share after water (SSAO darkens only that) */
 var<private> gAmb:vec3f;
+var<private> gCaus:f32=1.0; // v47: callers can damp the caustic net (big coral domes: it flickered across their bright tops)
 struct MO{@location(0) c:vec4f,@location(1) n:vec4f,@location(2) a:vec4f};
 fn mrt(c:vec3f,n:vec3f,p:vec3f,dist:f32)->MO{var o:MO;o.c=vec4f(c,1.0);o.n=vec4f(normalize(n)*0.5+0.5,1.0);
   var T=vec3f(1.0);if(G.sunW.w>0.5){T=exp(-KEXT*dist)*(1.0-smoothstep(48.0,84.0,dist));}o.a=vec4f(gAmb*T,1.0);return o;}
@@ -339,7 +340,7 @@ fn shade(alb:vec3f,n:vec3f,p:vec3f,ao:f32,spec:f32,trans:f32)->vec3f{
   let ca=select(0.0,causticAt(p),p.y<0.0);
   let sl=sunLightAt(p.y);
   let slc=mix(sl,vec3f(dot(sl,vec3f(0.3,0.55,0.15)))*vec3f(0.97,1.0,1.04),0.4); // v46: caustic net is whiter, never a cream-lime web
-  var direct=(sl*ndl*0.8+slc*ndl*ca*0.95+sl* // v44: livelier caustic net on sunlit sand
+  var direct=(sl*ndl*0.8+slc*ndl*ca*0.95*gCaus+sl* // v44: livelier caustic net on sunlit sand
   trans*max(-dot(n,L),0.0)*0.55)*sh;
   let hemi=mix(0.35,1.0,n.y*0.5+0.5);
   let amb=ambientAt(p.y)*hemi*ao;
@@ -541,7 +542,7 @@ fn tnorm(xz:vec2f,e:f32)->vec3f{let a=terrSample(xz+vec2f(e,0)).x;let b=terrSamp
   let sp=vn2(p.xz*9.0);let mot=fbm2(p.xz*0.9,4);
   var sand=vec3f(0.18,0.157,0.127)*(0.86+0.2*mot)*(0.94+0.12*sp);
   sand=mix(sand,sand*vec3f(1.3,1.25,1.15),smoothstep(0.55,0.8,fbm2(p.xz*0.07,3))*0.5); // soft lighter drifts, never pale mint blotches
-  sand*=mix(vec3f(1.0),vec3f(1.6,1.1,1.1),smoothstep(-12.0,-4.0,p.y)); // v46: shallow sand warm pale cream (pre-compensates the red the water takes), not grey-mint
+  sand*=mix(vec3f(1.0),vec3f(1.6,1.1,1.1),smoothstep(-12.0,-4.0,p.y)); // v47: close sand neutral cream (Yumi: too orange), farther sand pre-compensates the red the water takes (else mint) // v46: shallow sand warm pale cream (pre-compensates the red the water takes), not grey-mint
   sand+=vec3f(0.03,0.03,0.02)*rp*rfade;
   var rk=mix(vec3f(0.31,0.26,0.22),vec3f(0.42,0.33,0.26),mot);
   rk=mix(rk,mix(vec3f(0.5,0.38,0.34),vec3f(0.56,0.45,0.32),fbm2(p.xz*0.5+vec2f(2.0,9.0),2)),smoothstep(0.45,0.7,fbm2(p.xz*0.18+vec2f(17.0,5.0),3))*0.3); // v37: warm tan, barely blush; v35: blush / caramel coralline patches so bare rock never reads mint-grey
@@ -568,7 +569,7 @@ fn tnorm(xz:vec2f,e:f32)->vec3f{let a=terrSample(xz+vec2f(e,0)).x;let b=terrSamp
   { let lane=reefZone(p.z-reefEdge(p.x))*(1.0-reefChan(p.xz)); // v36: swim-lane floors get coralline rubble & algal patches, not bare pale sand
     if(lane>0.01){let lp=smoothstep(0.4,0.62,fbm2(p.xz*0.3+vec2f(21.0,7.0),3));
       let lc=mix(mix(vec3f(0.5,0.22,0.28),vec3f(0.56,0.34,0.17),fbm2(p.xz*0.8,2)),vec3f(0.3,0.26,0.12),smoothstep(0.55,0.7,fbm2(p.xz*0.5+vec2f(3.0,1.0),2))*0.6);
-      alb=mix(alb,lc,lane*lp*0.65);}}
+      alb=mix(alb,mix(lc,vec3f(dot(lc,vec3f(0.33))),0.4),lane*lp*0.3);}} // v47 (Yumi: soil too orange): lane crust is a light accent
   { let e=reefE(p.xz);let rb=smoothstep(0.95,1.08,e)*(1.0-smoothstep(1.55,1.9,e)); // v41: border band round the reef is rubble, turf and coralline crust, not bright sand
     if(rb>0.01){var rc=mix(vec3f(0.09,0.068,0.05),vec3f(0.17,0.12,0.085),mot)*(0.5+0.75*sp)*(0.7+0.5*vn2(p.xz*2.3)); // dark, broken-up rubble: clearly darker than sand
       rc=mix(rc,mix(vec3f(0.36,0.15,0.17),vec3f(0.36,0.22,0.1),fbm2(p.xz*0.7,2)),smoothstep(0.45,0.7,fbm2(p.xz*0.2+vec2f(5.0,13.0),3))*0.5); // coralline crust
@@ -1137,6 +1138,11 @@ fn xform(v:VI,iid:u32,shadow:bool)->VO{
     let mx2=max(alb.r,max(alb.g,alb.b));alb*=min(1.0,select(select(0.94,0.76,u32(S.mt.z)==6u||u32(S.mt.z)==29u),0.7,S.mat==6u)/max(mx2,1e-3));if(S.mat==6u){alb=max(mix(vec3f(dot(alb,vec3f(0.3,0.55,0.15))),alb,1.3),vec3f(0.0));}}} // soft-coral caps stay Pink Mist under the sun, not cream // keep reef colours vivid // darker shaded bases, lit growing tips
   if(coral){let dn=smoothstep(0.05,-0.6,ng.y)*select(0.35,0.75,S.kind==3u||u32(S.mt.z)==11u); // shaded undersides: dull brown tissue, no pale plate bottoms
     alb=mix(alb,vec3f(0.19,0.09,0.11)*(0.8+0.4*mot),dn);ao*=1.0-dn*0.4;}
+  if(u32(S.mt.z)==8u||u32(S.mt.z)==7u||u32(S.mt.z)==11u||u32(S.mt.z)==27u){ // v47 (Yumi: boulders too yellow, tops flashed white): massive domes are muted sand-rose, never bright yellow
+    let l3=dot(alb,vec3f(0.3,0.55,0.15));let tg=mix(vec3f(0.90,0.50,0.44),vec3f(0.86,0.54,0.46),vn3(lp*0.35))*(0.85+0.3*vn3(lp*2.2)); // warm tan / rose with soft mottling
+    alb=mix(alb,tg*(max(l3,0.05)/dot(tg,vec3f(0.3,0.55,0.15))),0.75); // sand-rose / peach domes (red pre-shifted: caramel turned yellow under the water)
+    alb*=min(1.0,0.66/max(max(alb.r,max(alb.g,alb.b)),1e-3));}
+  gCaus=select(1.0,0.5,coral);
   n=bumpN(n,i.wp,hgt,bk*kf);
   if(dot(n,ng)<0.2){n=ng;}
   var c=shade(alb,n,i.wp,ao,spec,S.mt.y);
@@ -1184,9 +1190,10 @@ struct View{planes:array<vec4f,6>,cam:vec4f,flags:vec4f};
   let nn=normalize(vec3f(hb(p-vec2f(e,0))-hb(p+vec2f(e,0)),2.0*e,hb(p-vec2f(0,e))-hb(p+vec2f(0,e))));
   let pr=rule(S.kind,p,h,nn,M[idx(p)])*worldKeep(p,h);
   let d3=distance(c,V.cam.xyz);
-  let keep=pr*(1.0-smoothstep(S.rd.y*sqrt(V.cam.w),md,d3));
+  let hard=S.mat==4u; // v47 (Yumi: stones kept changing): pebbles keep full density and a fixed size; they only fade at the very edge
+  let keep=pr*(1.0-smoothstep(select(S.rd.y*sqrt(V.cam.w),md*0.8,hard),md,d3));
   if(r2.x>=keep){return;}
-  let sc=mix(S.sc.x,S.sc.y,pow(r2.y,1.4))*mix(1.0,1.35,smoothstep(S.rd.y,md,d3))*smoothstep(r2.x,r2.x+0.12,keep); // grow in, no popping // far clumps a bit larger to keep coverage
+  let sc=mix(S.sc.x,S.sc.y,pow(r2.y,1.4))*select(mix(1.0,1.35,smoothstep(S.rd.y,md,d3)),1.0,hard)*smoothstep(r2.x,r2.x+0.12,keep); // grow in, no popping // far clumps a bit larger to keep coverage
   var inst:Inst;inst.p=vec4f(p.x,h-0.02,p.y,sc);inst.r=vec4f(r2.y*6.2831*41.0,fract(r.x*91.7)*6.2831,nn.x,nn.z);
   let si=u32(S.mt.z);
   let k=atomicAdd(&ARGS[si*5u+1u],1u);
