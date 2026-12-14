@@ -55,7 +55,7 @@ body.playing #q,body.playing #qMenu,body.playing #qMenu *{cursor:auto}
 <div class="hud" id="cross"></div>
 <div class="hud" id="toast"></div><div id="fade"></div><div id="dex" hidden><h2>Field guide</h2><div class="sub">Swim close to a creature to log it. Press J to close.</div><div id="dexL"></div></div>
 <div class="hud" id="hint" style="display:var(--hintd,block)">Move the mouse to look around; hold it at the screen edge to keep turning. Click to lock the mouse, Esc to release.</div>
-<div class="hud" id="help"><span><b>Mouse</b>Look</span><span><b>W A S D</b>Swim</span><span><b>E / Q</b>Up / Down</span><span><b>Shift</b>Sprint</span><span><b>1 2 3 4</b>Surface / Open water / Reef / Atlantis</span><span><b>M</b>Sound</span><span><b>N</b>Map</span><span><b>J</b>Field guide</span><span><b>F</b>Dive light</span><span><b>H</b>Hide help</span></div>
+<div class="hud" id="help"><span><b>Mouse</b>Look</span><span><b>W A S D</b>Swim</span><span><b>E / Q</b>Up / Down</span><span><b>Shift</b>Sprint</span><span><b>1 2 3 4</b>Start / Open water / Reef / Atlantis</span><span><b>M</b>Sound</span><span><b>N</b>Map</span><span><b>J</b>Field guide</span><span><b>F</b>Dive light</span><span><b>H</b>Hide help</span></div>
 <div class="hud" id="fps" hidden></div>
 <div id="q"><button id="qBtn" type="button">Quality: <span id="qName">Auto</span></button>
   <div id="qMenu" hidden><button data-q="auto">Auto (adapts to your computer)</button><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button><div class="lab">Mouse sensitivity</div><button data-s="0.6">Slow</button><button data-s="1">Normal</button><button data-s="1.6">Fast</button></div></div>
@@ -516,8 +516,20 @@ fn gridPos(vi:u32)->vec3f{let n=u32(TG.x);let ix=vi%n;let iz=vi/n;
   // lock each vertex to a world grid as coarse as its local spacing, so distant terrain doesn't 'swim' while the camera moves
   let base=TG.y*2.0/f32(n-1);
   let sp=base*(TG.z+3.0*(1.0-TG.z)*vec2f(u*u,v*v));
-  let q=vec2f(0.5)*exp2(max(round(log2(sp/0.5)),vec2f(0.0)));
+  // v49 (Yumi: reef mounds 'keep moving' while swimming): every band snaps to a lattice at least as coarse as its vertex spacing,
+  // so no lattice point is ever skipped, and near the next band its odd points slide onto the even ones (CDLOD-style geomorph),
+  // with the slide driven by the lattice point's own distance from the camera, so the surface changes smoothly instead of popping
+  let L=log2(max(sp/0.5,vec2f(1e-4)));
+  let k=max(ceil(L),vec2f(0.0));
+  let q=vec2f(0.5)*exp2(k);
   xz=round(xz/q)*q;
+  let dw=clamp(abs(xz-G.cam.xz)/TG.y,vec2f(0.0),vec2f(1.0));
+  var uw=dw;
+  for(var it=0;it<5;it++){let fw=TG.z*uw+(1.0-TG.z)*uw*uw*uw-dw;let fp=TG.z+3.0*(1.0-TG.z)*uw*uw;uw=clamp(uw-fw/fp,vec2f(0.0),vec2f(1.0));}
+  let LP=log2(max(base*(TG.z+3.0*(1.0-TG.z)*uw*uw)/0.5,vec2f(1e-4)));
+  let tm=smoothstep(k-vec2f(0.35),k,LP);
+  let odd=xz-floor(xz/(2.0*q)+vec2f(0.25))*(2.0*q);
+  xz=xz-odd*tm;
   let h=terrSample(xz).x;return vec3f(xz.x,h,xz.y);}
 @vertex fn vs(@builtin(vertex_index) vi:u32)->VO{var o:VO;let p=gridPos(vi);o.wp=p;o.pos=G.vp*vec4f(p,1.0);return o;}
 @vertex fn vsShadow(@builtin(vertex_index) vi:u32)->@builtin(position) vec4f{return G.vp*vec4f(gridPos(vi),1.0);}
@@ -542,7 +554,8 @@ fn tnorm(xz:vec2f,e:f32)->vec3f{let a=terrSample(xz+vec2f(e,0)).x;let b=terrSamp
   let sp=vn2(p.xz*9.0);let mot=fbm2(p.xz*0.9,4);
   var sand=vec3f(0.18,0.157,0.127)*(0.86+0.2*mot)*(0.94+0.12*sp);
   sand=mix(sand,sand*vec3f(1.3,1.25,1.15),smoothstep(0.55,0.8,fbm2(p.xz*0.07,3))*0.5); // soft lighter drifts, never pale mint blotches
-  sand*=mix(vec3f(1.0),vec3f(1.6,1.1,1.1),smoothstep(-12.0,-4.0,p.y)); // v47: close sand neutral cream (Yumi: too orange), farther sand pre-compensates the red the water takes (else mint) // v46: shallow sand warm pale cream (pre-compensates the red the water takes), not grey-mint
+  sand*=mix(vec3f(1.0),vec3f(1.48,1.12,1.12),smoothstep(-12.0,-4.0,p.y)); // v49 (Yumi: still a bit yellow, wants more blue): shallow sand neutral pearl, blue raised
+  // v47: close sand neutral cream (Yumi: too orange), farther sand pre-compensates the red the water takes (else mint) // v46: shallow sand warm pale cream (pre-compensates the red the water takes), not grey-mint
   sand+=vec3f(0.03,0.03,0.02)*rp*rfade;
   var rk=mix(vec3f(0.31,0.26,0.22),vec3f(0.42,0.33,0.26),mot);
   rk=mix(rk,mix(vec3f(0.5,0.38,0.34),vec3f(0.56,0.45,0.32),fbm2(p.xz*0.5+vec2f(2.0,9.0),2)),smoothstep(0.45,0.7,fbm2(p.xz*0.18+vec2f(17.0,5.0),3))*0.3); // v37: warm tan, barely blush; v35: blush / caramel coralline patches so bare rock never reads mint-grey
@@ -560,8 +573,8 @@ fn tnorm(xz:vec2f,e:f32)->vec3f{let a=terrSample(xz+vec2f(e,0)).x;let b=terrSamp
   var crH=0.0;var crK=0.0;
   { let lv=rzf*smoothstep(0.12,0.5,1.0-nG.y); // v36: steep reef-mound faces are a living carpet of encrusting coral, not bare mint-grey rock
     if(lv>0.01){let m2=fbm3(p*0.55+vec3f(3.0,7.0,1.0),3);
-      var lc=mix(vec3f(0.52,0.19,0.17),vec3f(0.5,0.27,0.1),smoothstep(0.35,0.65,m2)); // blush pink / caramel
-      lc=mix(lc,vec3f(0.48,0.36,0.1),smoothstep(0.6,0.75,fbm3(p*0.4+vec3f(9.0),2))*0.7); // jasmine
+      var lc=mix(vec3f(0.46,0.30,0.26),vec3f(0.40,0.31,0.28),smoothstep(0.35,0.65,m2)); // v49: blush pink / dusty rose (caramel read yellow in the shallows)
+      lc=mix(lc,vec3f(0.28,0.32,0.38),smoothstep(0.6,0.75,fbm3(p*0.4+vec3f(9.0),2))*0.7); // v49: periwinkle crust (was jasmine yellow): brings cool blue into the reef
       let pol=smoothstep(0.25,0.8,vn3(p*9.0))*0.6+0.4*smoothstep(0.3,0.7,vn3(p*2.5));lc*=0.5+0.6*pol; // polyp-scale mottling
       let cov=smoothstep(0.28,0.5,fbm3(p*0.8+vec3f(13.0),3));
       alb=mix(alb,lc,lv*0.85*cov);crH=(pol*0.7+vn3(p*21.0)*0.3)*cov;crK=0.08*lv*kfT;}}
@@ -1017,12 +1030,12 @@ fn reefPal(si:u32,h:f32,xz:vec2f)->RP{
   else if(si==9u||si==10u){c=array<vec3f,4>(vec3f(0.86,0.40,0.28),vec3f(0.90,0.46,0.44),vec3f(0.88,0.52,0.50),vec3f(0.84,0.56,0.36));w=0.9;} /* v41: no pink-mist lead (it turns violet under blue water) */ // fans: red / orange / magenta / coral
   else if(si==11u){c=array<vec3f,4>(vec3f(0.88,0.52,0.50),vec3f(0.84,0.56,0.36),vec3f(0.94,0.48,0.56),vec3f(0.78,0.22,0.32));w=0.85;}
   else if(si==18u){c=array<vec3f,4>(vec3f(0.78,0.22,0.32),vec3f(0.88,0.52,0.50),vec3f(0.94,0.48,0.56),vec3f(0.84,0.56,0.36));w=0.85;}
-  else if(si==19u||si==20u){c=array<vec3f,4>(vec3f(0.94,0.48,0.56),vec3f(0.78,0.22,0.32),vec3f(0.88,0.52,0.50),vec3f(0.84,0.70,0.36));w=0.9;} // tubes: warm (yellow/orange/red), one dusty mauve; no neon blue
+  else if(si==19u||si==20u){c=array<vec3f,4>(vec3f(0.90,0.54,0.46),vec3f(0.80,0.38,0.34),vec3f(0.88,0.56,0.48),vec3f(0.84,0.66,0.44));w=0.9;} // v49 coral-salmon, not bubblegum // tubes: warm (yellow/orange/red), one dusty mauve; no neon blue
   else if(si==25u||si==26u){c=array<vec3f,4>(vec3f(0.78,0.22,0.32),vec3f(0.94,0.48,0.56),vec3f(0.84,0.56,0.36),vec3f(0.88,0.52,0.50));w=0.9;}
   else if(si==27u){c=array<vec3f,4>(vec3f(0.94,0.48,0.56),vec3f(0.88,0.52,0.50),vec3f(0.78,0.22,0.32),vec3f(0.84,0.56,0.36));w=0.9;} // finger: warm orange / red / cream / rose, like the flash-lit reference
   else if(si==28u){c=array<vec3f,4>(vec3f(0.94,0.48,0.56),vec3f(0.88,0.52,0.50),vec3f(0.78,0.22,0.32),vec3f(0.84,0.56,0.36));w=0.9;}
   else if(si==30u){c=array<vec3f,4>(vec3f(0.78,0.22,0.32),vec3f(0.94,0.48,0.56),vec3f(0.88,0.52,0.50),vec3f(0.84,0.56,0.36));w=0.92;}
-  else if(si==31u){c=array<vec3f,4>(vec3f(0.94,0.48,0.56),vec3f(0.88,0.52,0.50),vec3f(0.84,0.56,0.36),vec3f(0.84,0.70,0.36));w=0.75;}
+  else if(si==31u){c=array<vec3f,4>(vec3f(0.88,0.52,0.46),vec3f(0.84,0.56,0.48),vec3f(0.84,0.58,0.40),vec3f(0.80,0.62,0.44));w=0.75;}
   else if(si==32u){c=array<vec3f,4>(vec3f(0.88,0.52,0.50),vec3f(0.94,0.48,0.56),vec3f(0.84,0.70,0.36),vec3f(0.74,0.80,0.40));w=0.85;}
   else if(si==33u){c=array<vec3f,4>(vec3f(0.84,0.56,0.36),vec3f(0.94,0.48,0.56),vec3f(0.88,0.52,0.50),vec3f(0.66,0.60,0.88));w=0.8;}
   else if(si==14u||si==15u||si==16u){c=array<vec3f,4>(vec3f(0.78,0.22,0.32),vec3f(0.94,0.48,0.56),vec3f(0.88,0.52,0.50),vec3f(0.84,0.56,0.36));w=0.92;} // Yumi 2026-11-28 palette, option A (pink-led): berry, pink mist, blush, caramel, jasmine, periwinkle, powder blush, lime cream, golden chestnut
@@ -1043,9 +1056,9 @@ fn reefPal(si:u32,h:f32,xz:vec2f)->RP{
 var W=array<vec3f,4>(vec3f(0.90,0.46,0.24),vec3f(0.76,0.36,0.16),vec3f(0.92,0.58,0.24),vec3f(0.92,0.52,0.32)); // caramel / chestnut / jasmine / light caramel, pre-shifted red so blue-green water does not turn them olive
       let wi=min(u32(fract(cc*3.1+f32(si)*0.21)*4.0),3u);
       r.b=W[wi]*mix(0.85,1.05,fract(h*5.3));r.t=mix(W[(wi+1u+u32(fract(h*7.0)*2.0))%4u],vec3f(1.0),0.1);}}
-  if(si==27u){let P=array<vec3f,4>(vec3f(0.80,0.44,0.44),vec3f(0.70,0.42,0.56),vec3f(0.84,0.50,0.42),vec3f(0.74,0.40,0.50));let a=min(u32(fract(h*7.3)*4.0),3u);r.b=P[a];r.t=mix(P[(a+1u)%4u],vec3f(1.0,0.82,0.8),0.2);r.w=0.9;} // v48 tube sponges: salmon / rose / lilac-rose
+  if(si==27u){let P=array<vec3f,4>(vec3f(0.82,0.50,0.44),vec3f(0.76,0.48,0.50),vec3f(0.84,0.54,0.44),vec3f(0.74,0.46,0.48));let a=min(u32(fract(h*7.3)*4.0),3u);r.b=P[a];r.t=mix(P[(a+1u)%4u],vec3f(1.0,0.82,0.8),0.2);r.w=0.9;} // v48 tube sponges: salmon / rose / lilac-rose
   if(si==11u){r.b=mix(vec3f(0.90,0.50,0.44),vec3f(0.94,0.60,0.50),fract(h*5.1));r.t=vec3f(0.97,0.88,0.82);r.w=0.9;} // v48 leather toadstools: salmon with a pale ruffled rim
-  if(si==12u||si==13u){let P=array<vec3f,3>(vec3f(0.86,0.36,0.58),vec3f(0.92,0.46,0.66),vec3f(0.82,0.40,0.52));r.b=P[min(u32(fract(h*3.3)*3.0),2u)];r.t=vec3f(0.98,0.62,0.78);r.w=0.85;} // v48 anemones: magenta-pink like the clownfish reference
+  if(si==12u||si==13u){let P=array<vec3f,3>(vec3f(0.92,0.56,0.42),vec3f(0.94,0.62,0.48),vec3f(0.88,0.58,0.44));r.b=P[min(u32(fract(h*3.3)*3.0),2u)];r.t=vec3f(0.98,0.82,0.70);r.w=0.9;} // v48 anemones: magenta-pink like the clownfish reference
   return r;}
 fn hueRot(c:vec3f,a:f32)->vec3f{ // rotate hue around the grey axis (Rodrigues)
   let k=vec3f(0.57735);let ca=cos(a);return max(c*ca+cross(k,c)*sin(a)+k*dot(k,c)*(1.0-ca),vec3f(0.0));}
@@ -1148,10 +1161,13 @@ fn xform(v:VI,iid:u32,shadow:bool)->VO{
   if(coral){let dn=smoothstep(0.05,-0.6,ng.y)*select(0.35,0.75,S.kind==3u||u32(S.mt.z)==11u); // shaded undersides: dull brown tissue, no pale plate bottoms
     alb=mix(alb,vec3f(0.19,0.09,0.11)*(0.8+0.4*mot),dn);ao*=1.0-dn*0.4;}
   if(u32(S.mt.z)==8u||u32(S.mt.z)==7u){ // v47 (Yumi: boulders too yellow, tops flashed white): massive domes are muted sand-rose, never bright yellow
-    let l3=dot(alb,vec3f(0.3,0.55,0.15));let tg=mix(vec3f(0.90,0.50,0.44),vec3f(0.86,0.54,0.46),vn3(lp*0.35))*(0.85+0.3*vn3(lp*2.2)); // warm tan / rose with soft mottling
-    alb=mix(alb,tg*(max(l3,0.05)/dot(tg,vec3f(0.3,0.55,0.15))),0.75); // sand-rose / peach domes (red pre-shifted: caramel turned yellow under the water)
-    alb*=min(1.0,0.66/max(max(alb.r,max(alb.g,alb.b)),1e-3));}
+    let l3=dot(alb,vec3f(0.3,0.55,0.15));var tg=mix(vec3f(0.78,0.64,0.56),vec3f(0.72,0.63,0.60),vn3(lp*0.35))*(0.85+0.3*vn3(lp*2.2)); // v49: dusty rose / mauve (peach still read tan-yellow in the shallows)
+    tg=mix(tg,vec3f(0.62,0.66,0.74),smoothstep(0.55,0.72,vn3(i.wp*0.11+vec3f(5.0)))*0.85); // some domes periwinkle-lilac: cool colour in the reef
+    alb=mix(alb,tg*(max(l3,0.05)/dot(tg,vec3f(0.3,0.55,0.15))),0.85); // sand-rose / peach domes (red pre-shifted: caramel turned yellow under the water)
+    alb*=min(1.0,0.54/max(max(alb.r,max(alb.g,alb.b)),1e-3));}
   gCaus=select(1.0,0.5,coral);
+  { let mg=smoothstep(0.06,0.22,alb.b-alb.g)*smoothstep(0.12,0.3,alb.r-alb.g); // v49 (Yumi: slightly fluorescent): hot magenta / violet tissue pulled toward warm coral pink
+    alb.b-=(alb.b-alb.g)*0.4*mg;}
   n=bumpN(n,i.wp,hgt,bk*kf);
   if(dot(n,ng)<0.2){n=ng;}
   var c=shade(alb,n,i.wp,ao,spec,S.mt.y);
@@ -1521,6 +1537,8 @@ fn fpa()->vec4f{return FPu.a;}
   if(FPu.b.x>0.5){return vec4f(vec3f(pow(aoV,1.0/2.2)),1.0);} // AO debug view (O key)
   c+=textureSampleLevel(bloom,smp,uv,0.0).rgb*FPu.a.y;
   c*=FPu.a.x;
+  // v49 (Yumi: still a touch yellow, wants more blue): cooler white balance under water, water itself a little bluer
+  c*=mix(vec3f(1.0),mix(vec3f(0.98,1.0,1.03),vec3f(0.94,0.97,1.08),smoothstep(0.0,0.15,(min(c.g,c.b)-c.r)/max(max(c.g,c.b),1e-4))),FPu.a.w);
   // gentle saturation lift under water
   let l=dot(c,vec3f(0.2126,0.7152,0.0722));let w0=smoothstep(0.0,0.15,(min(c.g,c.b)-c.r)/max(max(c.g,c.b),1e-4));let lime0=smoothstep(0.0,0.06,min(c.g,c.r*1.3)-c.b)*smoothstep(-0.06,0.04,c.g-c.r);c=mix(vec3f(l),c,1.0+FPu.a.w*mix(0.92,0.4,w0)*(1.0-0.9*lime0)); // v46: greenish sand/rubble is not boosted toward lime // v44: objects get more, water/fog less // v34: Yumi wants a brighter, more colourful, clearer reef (pastel hues kept, just less grey)
   c=aces(c);
@@ -1531,10 +1549,12 @@ fn fpa()->vec4f{return FPu.a;}
     let mx=max(c.r,max(c.g,c.b));let mn=min(c.r,min(c.g,c.b));let s=(mx-mn)/max(mx,1e-4);
     let wat=smoothstep(0.0,0.12,min(c.g,c.b)-c.r); // blue/cyan water and fog: keep its own colour, only objects get the boost
     // v46: objects never go neon (sat above .86 is compressed), lime pulled back
-    let lime=smoothstep(0.02,0.12,min(c.g,c.r*1.25)-c.b)*smoothstep(-0.1,0.05,c.g-c.r);let k=(1.0-0.85*lime)*mix(0.25,1.15,FPu.a.w)*(1.0-s)*smoothstep(0.03,0.15,mx)*(1.0-smoothstep(0.7,0.95,mx))*(1.0-0.85*wat); // highlights get less, so bright corals keep their shading
+    let lime=smoothstep(0.02,0.12,min(c.g,c.r*1.25)-c.b)*smoothstep(-0.1,0.05,c.g-c.r);let k=(1.0-0.85*lime)*mix(0.25,0.85,FPu.a.w)*(1.0-s)*smoothstep(0.03,0.15,mx)*(1.0-smoothstep(0.7,0.95,mx))*(1.0-0.85*wat); // highlights get less, so bright corals keep their shading
     let lv=dot(c,vec3f(0.2126,0.7152,0.0722));var v=mix(vec3f(lv),c,1.0+k);
     let mx2=max(v.r,max(v.g,v.b));let mn2=min(v.r,min(v.g,v.b));let s2=(mx2-mn2)/max(mx2,1e-4);
-    let cap=mix(clamp(s,0.8,0.86)*(1.0-0.2*lime*FPu.a.w),max(s,0.72),wat);if(s2>cap){v=mix(vec3f(mx2),v,cap/s2);} // water never above ~0.72 saturation (reference ~0.6): no electric cyan
+    let cap=mix(clamp(s,0.76,0.8)*(1.0-0.2*lime*FPu.a.w),max(s,0.72),wat);if(s2>cap){v=mix(vec3f(mx2),v,cap/s2);} // water never above ~0.72 saturation (reference ~0.6): no electric cyan
+    let yel=smoothstep(0.04,0.16,min(v.r,v.g)-v.b)*(1.0-smoothstep(0.08,0.25,v.r-v.g))*FPu.a.w; // v49: yellow / ochre surfaces lose a quarter of their chroma
+    v=mix(vec3f(dot(v,vec3f(0.2126,0.7152,0.0722))),v,1.0-0.28*yel);
     c=max(v,vec3f(0.0));} // crush the low end a touch: crevices read near-black navy, not milky
   let vig=1.0-smoothstep(0.4,0.98,length(dc*vec2f(1.15,1.0)))*0.28;c*=vig;
   c=pow(c,vec3f(1.0/2.2));
@@ -2809,7 +2829,7 @@ struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f};
     const PL=device.createPipelineLayout({bindGroupLayouts:[L]});
     return {NB,A,B,UB,uni,homes,L,PL,sard,bg:device.createBindGroup({layout:L,entries:[UB,A,B,CC,CS,KEY,SORT,Hbuf].map((b,i)=>({binding:i,resource:{buffer:b}}))})};})();
   if(BD){const m=await mod('boids',WGSL_BOIDS);BD.P={};for(const ep of ['clear','count','scan','scatter','step'])BD.P[ep]=device.createComputePipeline({layout:BD.PL,compute:{module:m,entryPoint:ep}});
-    const s=BD.sard;const u=new Float32Array(32);u.set([0,0,1,1,1,2,1.0,.18,.5,0,0,0, 1,.0,0,0, 1.0,.17,.02,0, 1.0,.28,.22,0],0);
+    const s=BD.sard;const u=new Float32Array(32);u.set([0,0,1,1,1,2,1.0,.18,.5,0,0,0, 1,.0,0,0, .92,.34,.26,0, .96,.52,.48,0],0); // v49: anthias salmon-peach, not hot magenta
     BD.ub=mkBuf(128,U.UNIFORM,u);
     BD.drawBG=device.createBindGroup({layout:BGLfishT,entries:[{binding:0,resource:{buffer:BD.A}},{binding:1,resource:{buffer:BD.ub}},{binding:2,resource:{buffer:s.vat}},{binding:3,resource:{buffer:s.uvs}},{binding:4,resource:s.tex.createView()},{binding:5,resource:texSmp},{binding:6,resource:{buffer:s.mtU}}]});
     console.log('[abyss] anthias boids',BD.NB);}
@@ -2890,7 +2910,7 @@ struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f};
   const sxz=[SUN[0]/1.333,SUN[2]/1.333];const SUNW=[sxz[0],Math.sqrt(1-sxz[0]*sxz[0]-sxz[1]*sxz[1]),sxz[1]];
   const player={pos:[0,1,0],yaw:0,pitch:0,vel:[0,0,0]};
   const SPOTS=[
-    {name:'Surface',pos:[-12,.1,171],yaw:.244,pitch:-.05}, // v41 (Yumi): start on the surface over the shallow reef flat beside the coral heads, facing N 346°
+    {name:'Start',pos:[7,-2.5,185],yaw:-.035,pitch:.05}, // v49 (Yumi 2026-12-14): start under water at the reef entrance, 2.5 m deep, facing N 2° // v41 (Yumi): start on the surface over the shallow reef flat beside the coral heads, facing N 346°
     {name:'Open water',pos:[0,-11,reefEdgeJS(0)+95],yaw:0,pitch:.05},
     {name:'Reef',pos:[0,-2.5,reefEdgeJS(0)-3],yaw:0,pitch:-.22},
     {name:'Atlantis',pos:[ATL.x+46,-9,ATL.z+10],yaw:1.357,pitch:-.27},
