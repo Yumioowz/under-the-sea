@@ -269,8 +269,11 @@ fn applyWater(col:vec3f,p:vec3f,dist:f32)->vec3f{
     let cl=mix(0.42,1.0,smoothstep(3.0,12.0,-cam.y)); // the sunlit reef flat is clearer: less murk when the diver is within a few metres of the surface
     let T=exp(-KEXT*dist*cl)*(1.0-smoothstep(48.0,84.0,dist)); // v40: underwater visibility limit ~85 m: everything (terrain included) dissolves into the water before flora reaches its draw distance, so nothing appears out of thin air
     // beyond a few metres colours lose their hue to forward scatter: warm albedo must fade to blue-grey, never to lime or electric blue
-    let lum=dot(col,vec3f(0.3,0.55,0.15));let cd=mix(col,vec3f(lum)*vec3f(0.62,0.8,1.15),smoothstep(6.0,30.0,dist*cl)*mix(0.08,0.2,cl)); // v40: less grey at mid distance
-    return cd*T+waterInscatter(ym,dir)*(1.0-T);}
+    let lum=dot(col,vec3f(0.3,0.55,0.15));var cd=mix(col,vec3f(lum)*vec3f(0.62,0.8,1.15),smoothstep(6.0,30.0,dist*cl)*mix(0.08,0.2,cl)); // v40: less grey at mid distance
+    let wi=waterInscatter(ym,dir);
+    // v50 (Yumi: far away looks dark): dark silhouettes 6-25 m out are lifted toward the water colour (only channels darker than 55% of it), so the mid-distance reads airy blue, not murky
+    cd=cd+max(wi*0.55-cd,vec3f(0.0))*smoothstep(6.0,25.0,dist)*0.6;
+    return cd*T+wi*(1.0-T);}
   // camera in air
   var c=col;
   if(p.y<0.0){let f=clamp(cam.y/max(cam.y-p.y,1e-4),0.0,1.0);let wd=dist*(1.0-f);
@@ -331,8 +334,8 @@ fn lampAt(n:vec3f,p:vec3f)->vec3f{
   if(G.lamp.x<=0.0){return vec3f(0.0);}
   let lv=G.lampP.xyz-p;let ld=length(lv);let l=lv/max(ld,1e-3);
   let cone=smoothstep(G.lamp.y,G.lamp.z,dot(-l,G.lampD.xyz)); // wide, soft-edged beam: no visible ring
-  let fall=min(1.0/(0.3+ld*ld*0.1),G.lamp.w);                 // capped up close so nothing within ~1 m blows out
-  return vec3f(1.0,0.97,0.93)*G.lamp.x*cone*fall*exp(-KEXT*ld)*(max(dot(n,l),0.0)*0.8+0.2);}
+  let fall=min(1.0/(0.3+ld*ld*0.018),G.lamp.w); // v50 (Yumi: light should reach farther): gentler fall-off                 // capped up close so nothing within ~1 m blows out
+  return vec3f(0.86,0.95,1.08)*G.lamp.x*cone*fall*exp(-KEXT*ld)*(max(dot(n,l),0.0)*0.8+0.2);}
 fn shade(alb:vec3f,n:vec3f,p:vec3f,ao:f32,spec:f32,trans:f32)->vec3f{
   let L=select(G.sun.xyz,G.sunW.xyz,p.y<0.0);
   let sh=shadowAt(p,n);
@@ -912,7 +915,8 @@ fn rule(kind:u32,p:vec2f,h:f32,n:vec3f,m:vec4f)->f32{
   var pr=rule(S.kind,p,h,n,m)*worldKeep(p,h);
   { let sp0=u32(S.mt.z); // v48 (Yumi: the floor full of cauliflower soft corals looked odd -> spread them out, more variety)
     if(sp0>=14u&&sp0<=16u){pr*=mix(0.14,0.85,smoothstep(0.52,0.68,fbm2(p*0.09+vec2f(f32(sp0)*5.3,17.0),3)));} // a few loose groups instead of a carpet
-    if(sp0==27u){pr*=0.3*smoothstep(0.55,0.66,fbm2(p*0.05+vec2f(3.0,61.0),3));} // tube sponges: an occasional cluster, not a forest
+    if(sp0==19u||sp0==20u||sp0==27u||sp0==31u||sp0==18u){pr*=smoothstep(11.0,17.0,length(p-vec2f(7.0,185.0)));} // v50: no tall tubes / pillars under the surface start (they read as ghost columns through the waves)
+  if(sp0==27u){pr*=0.3*smoothstep(0.55,0.66,fbm2(p*0.05+vec2f(3.0,61.0),3));} // tube sponges: an occasional cluster, not a forest
     if(sp0==28u||sp0==32u||sp0==33u||sp0==34u||sp0==12u||sp0==13u||sp0==7u||sp0==19u){pr*=mix(1.0,1.7,1.0-smoothstep(8.0,14.0,-h));} // finger, cauliflower, lettuce, disc, zoanthid, anemone, brain, tube corals fill in
   }
   let cor=S.mat!=1u&&S.mat!=4u;
@@ -1063,7 +1067,7 @@ var W=array<vec3f,4>(vec3f(0.90,0.46,0.24),vec3f(0.76,0.36,0.16),vec3f(0.92,0.58
 fn hueRot(c:vec3f,a:f32)->vec3f{ // rotate hue around the grey axis (Rodrigues)
   let k=vec3f(0.57735);let ca=cos(a);return max(c*ca+cross(k,c)*sin(a)+k*dot(k,c)*(1.0-ca),vec3f(0.0));}
 fn xform(v:VI,iid:u32,shadow:bool)->VO{
-  let raw=VIS[S.base+iid];let inst=I[S.base+(raw&0xFFFFFFu)];let sc=min(inst.p.w*(f32(raw>>24u)/255.0),max(-inst.p.y-0.35,0.05)/max(S.sc.w,0.05)); // v41: nothing grows out of the water on the shallow reef flat
+  let raw=VIS[S.base+iid];let inst=I[S.base+(raw&0xFFFFFFu)];let sc=min(inst.p.w*(f32(raw>>24u)/255.0),max(-inst.p.y-mix(0.35,1.6,1.0-smoothstep(10.0,16.0,length(inst.p.xz-vec2f(7.0,185.0)))),0.05)/max(S.sc.w,0.05)); // v50: corals under the surface start stay >1.4 m below the waves (no ghost columns) // v41: nothing grows out of the water on the shallow reef flat
   let cs=cos(inst.r.x);let sn=sin(inst.r.x);
   var lp=v.p*sc;var ln=v.n;
   if(S.kind==19u){let kh=fract(inst.r.y*13.7);lp.y=v.p.y*max(-inst.p.y-0.35,1.5)*select(mix(0.22,0.6,kh/0.55),1.0,kh>0.55)/8.0;lp.x+=sin(inst.r.y*7.1)*0.09*lp.y;lp.z+=cos(inst.r.y*5.3)*0.09*lp.y;} // kelp: every stipe reaches just below the surface, whatever the depth
@@ -2910,7 +2914,7 @@ struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f};
   const sxz=[SUN[0]/1.333,SUN[2]/1.333];const SUNW=[sxz[0],Math.sqrt(1-sxz[0]*sxz[0]-sxz[1]*sxz[1]),sxz[1]];
   const player={pos:[0,1,0],yaw:0,pitch:0,vel:[0,0,0]};
   const SPOTS=[
-    {name:'Start',pos:[7,-2.5,185],yaw:-.035,pitch:.05}, // v49 (Yumi 2026-12-14): start under water at the reef entrance, 2.5 m deep, facing N 2° // v41 (Yumi): start on the surface over the shallow reef flat beside the coral heads, facing N 346°
+    {name:'Start',pos:[7,.6,185],yaw:-.035,pitch:-.05}, // v50 (Yumi 2026-12-14): start on the surface right above the reef entrance, facing N 2° // v41 (Yumi): start on the surface over the shallow reef flat beside the coral heads, facing N 346°
     {name:'Open water',pos:[0,-11,reefEdgeJS(0)+95],yaw:0,pitch:.05},
     {name:'Reef',pos:[0,-2.5,reefEdgeJS(0)-3],yaw:0,pitch:-.22},
     {name:'Atlantis',pos:[ATL.x+46,-9,ATL.z+10],yaw:1.357,pitch:-.27},
@@ -3067,7 +3071,7 @@ struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f};
     const tgtE=under?(0.94+Math.min(-cam[1],40)*.008)*(1+.0*akE)*(1-.32*owE):1.0; // v45: calibrated to the look Yumi reviewed (v44 had this lerp swallowed by a comment, so expo stayed 1)
     expo=TEST?tgtE:lerp(expo,tgtE,1-Math.exp(-dt*1.5));
     const fill=(arr,vpM,camP)=>{arr.set(vpM,0);arr.set(m4.inv(vpM),16);arr.set(lastSvp,32);arr.set([camP[0],camP[1],camP[2],time],48);arr.set([SUN[0],SUN[1],SUN[2],1.0],52);
-      arr.set([SUNW[0],SUNW[1],SUNW[2],under?1:0],56);arr.set([W,Hh,1/W,1/Hh],60);arr.set([expo,WAVE_AMP,frame%1024,Q.det??1],64);arr.set([fwd[0],fwd[1],fwd[2],1],68);arr.set([lc[0],lc[2],R,1.0],72);if(camP===cam&&under&&lampOn){const up0=[0,1,0],rt=v3.norm(v3.cross(fwd,up0)),cu=v3.cross(rt,fwd);arr.set([5.5,Math.cos(1.2),Math.cos(.5),.5],76);arr.set([...v3.add(cam,v3.mul(cu,.35)),1],80);arr.set([...v3.norm(v3.sub(fwd,v3.mul(cu,.45))),0],84);}else arr.set([0,0,0,0,0,0,0,0,0,0,0,0],76);};
+      arr.set([SUNW[0],SUNW[1],SUNW[2],under?1:0],56);arr.set([W,Hh,1/W,1/Hh],60);arr.set([expo,WAVE_AMP,frame%1024,Q.det??1],64);arr.set([fwd[0],fwd[1],fwd[2],1],68);arr.set([lc[0],lc[2],R,1.0],72);if(camP===cam&&under&&lampOn){const up0=[0,1,0],rt=v3.norm(v3.cross(fwd,up0)),cu=v3.cross(rt,fwd);arr.set([6.0,Math.cos(1.2),Math.cos(.5),.4],76);arr.set([...v3.add(cam,v3.mul(cu,.35)),1],80);arr.set([...v3.norm(v3.sub(fwd,v3.mul(cu,.45))),0],84);}else arr.set([0,0,0,0,0,0,0,0,0,0,0,0],76);};
     fill(gArr,vp,cam);device.queue.writeBuffer(gCam,0,gArr);
     const gS=new Float32Array(88);fill(gS,svp,v3.add(lc,v3.mul(lightDir,120)));gS[71]=0;device.queue.writeBuffer(gSh,0,gS);
     device.queue.writeBuffer(terrU,0,new Float32Array([terrN,700,.12,0]));
