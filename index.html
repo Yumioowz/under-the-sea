@@ -655,15 +655,16 @@ const FLORA_MESH={
       if(show)m.add(tube(pts,[rad,rad*.8],{rs:3,seg:3,tip:.3,col:t=>mixc(col,tip,smooth(0,1.1,q[1])),aux:t=>{const y=pts[0][1]+(q[1]-pts[0][1])*t;return [Math.pow(clamp(y/1.05,0,1),1.3),lerp(.55,1,clamp(y,0,1))];}}));
       if(d>0){for(const s of [-1,1]){const a=s*rr(.25,.55);const nd=[dd[0]*Math.cos(a)-dd[1]*Math.sin(a),dd[0]*Math.sin(a)+dd[1]*Math.cos(a),0];rec(q,v3.norm(nd),len*rr(.72,.88),rad*.78,d-1);}}};
     rec([0,0,0],[0,1,0],.22,.022,6);return m;},
-  leather(){return lathe([[.07,0],[.08,.12],[.07,.2],[.14,.24],[.32,.27],[.42,.29],[.4,.26],[.25,.22],[.1,.2],[.001,.22]],36,{
-    deform:(x,y,z,a,t)=>{const r=Math.hypot(x,z);const w=1+.08*Math.sin(a*6)+.05*Math.sin(a*11);return [x*w,y+.05*Math.sin(a*5)*r,z*w];},
-    col:t=>mixc(L(0xa8a070),L(0xd6d0a0),smooth(.3,.6,t)),aux:t=>[smooth(.2,.6,t)*.25,lerp(.5,1,t)]});},
-  anemone(variant){const m=new Mesh();const tc=[[L(0xc04a68),L(0xf5a4a4)],[L(0xc8506e),L(0xff9ab8)],[L(0xb85a30),L(0xe89a6a)]][variant%3]; // bubble-tip anemone: rose / magenta / coral tentacles
-    m.add(lathe([[.1,-.02],[.12,.05],[.11,.1],[.16,.13],[.001,.14]],20,{col:()=>L(0x7a5038),aux:()=>[0,.55]}));
-    for(let k=0;k<(LO?20:44);k++){const a=rr(0,TAU),r=Math.sqrt(rnd())*.15,base=[Math.cos(a)*r,.13,Math.sin(a)*r],out=[Math.cos(a)*(.35+r*1.5),1,Math.sin(a)*(.35+r*1.5)];const len=rr(.13,.22);const bend=rr(-.25,.25);
-      const p1=v3.add(base,v3.add(v3.mul(v3.norm(out),len*.5),[Math.cos(a+1.57)*bend*len,0,Math.sin(a+1.57)*bend*len])),p2=v3.add(base,v3.add(v3.mul(v3.norm(out),len),[0,-len*.1,0]));
-      // bubble-tip tentacles: fat, soft, with a swollen bulb just below the rounded tip (like the clownfish-anemone reference)
-      m.add(tube([base,p1,p2],t=>.017*(1-.3*t)+.013*Math.exp(-Math.pow((t-.86)/.11,2)),{rs:LO?5:7,seg:LO?4:7,dome:.9,col:t=>mixc(tc[0],tc[1],Math.pow(t,1.6)),aux:t=>[t*t,lerp(.65,1,t)]}));}
+  leather(){const ph=rr(0,TAU),ph2=rr(0,TAU),f1=6+Math.floor(rnd()*3); // v48 (Yumi ref): leather toadstool: thick stalk, broad cap whose rim folds into deep ruffles, pale edge
+    return lathe([[.09,0],[.095,.14],[.1,.28],[.16,.33],[.27,.36],[.38,.39],[.45,.42],[.44,.445],[.36,.45],[.22,.455],[.001,.46]],LO?20:56,{
+    deform:(x,y,z,a,t)=>{const r=Math.hypot(x,z);const e=smooth(.12,.45,r);const w=1+.06*Math.sin(a*3+ph);return [x*w,y+(.11*Math.sin(a*f1+ph)+.05*Math.sin(a*(f1*2+1)+ph2))*e*e,z*w];},
+    col:(t,a,p)=>{const r=Math.hypot(p[0],p[2]);return mixc(mixc(L(0xb05a4a),L(0xe08a74),smooth(.2,.5,t)),L(0xf4e0d4),smooth(.36,.46,r)*(t>.55?1:.6));},
+    aux:(t,a,p)=>{const r=Math.hypot(p[0],p[2]);return [smooth(.2,.6,t)*.2,lerp(.5,1,Math.max(smooth(.2,.6,t),smooth(.36,.45,r)))];}});},
+  anemone(variant){const m=new Mesh();const tc=[[L(0x9a2a6a),L(0xe06aa8)],[L(0xa03060),L(0xf080b0)],[L(0x8a3a7a),L(0xd890c8)]][variant%3]; // v48 (Yumi ref): carpet of long, thin, wavy magenta tentacles hiding the column
+    m.add(lathe([[.12,-.02],[.14,.05],[.13,.1],[.2,.13],[.001,.14]],LO?10:20,{col:()=>L(0x6a3048),aux:()=>[0,.55]}));
+    const NT=LO?32:96;for(let k=0;k<NT;k++){const a=rr(0,TAU),r=Math.sqrt(rnd())*.2,base=[Math.cos(a)*r,.13,Math.sin(a)*r];const len=rr(.3,.55);const out=v3.norm([Math.cos(a)*(.25+r*2.2),1,Math.sin(a)*(.25+r*2.2)]);
+      const side=[Math.cos(a+1.57),0,Math.sin(a+1.57)],wv=rr(-.06,.06),wp=rr(0,TAU);const P=[base];for(let q=1;q<=4;q++){const t=q/4;P.push(v3.add(base,v3.add(v3.mul(out,len*t),v3.add(v3.mul(side,wv*Math.sin(t*5+wp)*t),[0,-len*.18*t*t,0]))));}
+      m.add(tube(P,t=>.009*(1-.5*t)+.003,{rs:LO?4:6,seg:LO?4:8,dome:.9,col:t=>mixc(mixc(tc[0],[.2,.05,.12],.4*(1-t)),tc[1],Math.pow(t,1.1)),aux:t=>[t*t,lerp(.45,1,t)]}));}
     return m;},
   barrel(){const prof=[[.22,0],[.3,.15],[.38,.4],[.44,.7],[.46,.82],[.42,.84],[.36,.8],[.31,.6],[.2,.4]];
     return lathe(prof,40,{deform:(x,y,z,a,t)=>{const k=1+.07*Math.abs(Math.sin(a*8))+.03*Math.sin(y*20+a*3);return [x*k,y,z*k];},
@@ -697,12 +698,11 @@ const FLORA_MESH={
     for(let k=0;k<n;k++){const a=rr(0,TAU),h=rr(.6,1.4),bend=rr(.1,.35);const P=[];for(let i=0;i<=5;i++){const t=i/5;P.push([Math.cos(a)*bend*t*t*h+Math.cos(a)*.03,h*t,Math.sin(a)*bend*t*t*h+Math.sin(a)*.03]);}
       m.add(tube(P,[.012,.005],{rs:4,seg:8,tip:.6,col:t=>mixc(mixc(c,[0,0,0],.25),c,t),aux:t=>[t*t,lerp(.5,1,t)]}));}return m;},
   /* ---- v8: shallow-reef additions ---- */
-  finger(){const m=new Mesh();const base=L(0x6a5a2a),tip=L(0xd8d070);const n=LO?12:34; // finger coral dome: blunt fingers radiating from a mound
-    m.add(icosphere(2,{deform:v=>[v[0]*.32,Math.max(v[1],-.1)*.22,v[2]*.32],col:()=>base,aux:()=>[0,.4]}));
-    for(let k=0;k<n;k++){const u=rr(0,TAU),e=Math.acos(rr(.15,1));const d=[Math.cos(u)*Math.sin(e),Math.cos(e),Math.sin(u)*Math.sin(e)];
-      const b=[d[0]*.26,d[1]*.17,d[2]*.26],len=rr(.18,.32),q=v3.add(b,v3.mul(v3.norm(v3.add(d,[0,.5,0])),len));
-      const fr=rr(.022,.034),bu=rr(.05,.14),ph=rr(0,TAU),mid=v3.add(v3.lerp(b,q,.5),[rr(-.02,.02),0,rr(-.02,.02)]); // round, slightly knobbly, tapering fingers with domed tips
-      m.add(tube([b,mid,q],t=>fr*(1-.25*t)*(1+bu*Math.sin(t*9+ph)),{rs:LO?6:9,seg:LO?3:5,dome:.8,col:t=>mixc(base,tip,smooth(.1,1,t)),aux:t=>[0,lerp(.5,1,t)]}));}
+  finger(){const m=new Mesh();const n=LO?4:4+Math.floor(rnd()*5);const cA=L(0x8a4a4a),cB=L(0xa86a6a); // v48 (Yumi ref): tube-sponge cluster: tall rough tubes with open tops, leaning out from one base
+    for(let k=0;k<n;k++){const a=rr(0,TAU),r0=rr(0,.16),ox=Math.cos(a)*r0,oz=Math.sin(a)*r0,h=rr(.5,1.5)*(k?1:1.15),R=rr(.05,.085),lx=Math.cos(a)*rr(.03,.12),lz=Math.sin(a)*rr(.03,.12),ph=rr(0,99);
+      const prof=[];const NR=LO?5:14;for(let q=0;q<=NR;q++){const s1=q/NR;prof.push([R*(.9+.2*s1),h*s1]);}prof.push([R*1.16,h],[R*1.0,h*1.008],[R*.8,h*.99],[R*.74,h*.9],[R*.68,h*.7]);
+      m.add(lathe(prof,LO?8:22,{deform:(x,y,z,an,t)=>{const s2=Math.min(y/h,1);const bump=1+(.18*(vnoise(Math.cos(an)*4+ph,y*14,Math.sin(an)*4)-.5)+.1*(vnoise(Math.cos(an)*9,y*30+ph,Math.sin(an)*9)-.5))*(t<.7?1:.2);return [ox+lx*s2*s2*h+x*bump,y,oz+lz*s2*s2*h+z*bump];},
+        col:t=>t>.78?mixc(cA,[.18,.07,.09],.7):mixc(cA,cB,Math.min(t*1.2,1)),aux:t=>[t>.78?0:.15,t>.78?.25:lerp(.5,1,Math.min(t*1.3,1))]}));}
     return m;},
   knob(){const m=new Mesh();const base=L(0x7a5a3a),tip=L(0xe8d8c0); // cauliflower coral: short knobby branches in a rounded head
     const rec=(p,dir,len,rad,d,t0)=>{const q=v3.add(p,v3.mul(dir,len));const t1=t0+(1-t0)*.5;
@@ -806,7 +806,7 @@ const SPECIES=[
  {name:'boulder',mesh:()=>FLORA_MESH.boulder(),kind:K.BOULDER,cand:200000,rect:[-512,-280,512,45],scale:[.5,1.4],mat:3,sway:0,trans:0,maxD:180,lod:110,shadow:1,tilt:.5,dens:1},
  {name:'seafanA',mesh:()=>FLORA_MESH.seafan(0),kind:K.FAN,cand:600000,rect:[-512,-110,512,230],scale:[.7,1.7],mat:0,sway:.18,trans:.35,maxD:130,lod:60,shadow:1,tilt:.1,dens:1},
  {name:'seafanB',mesh:()=>FLORA_MESH.seafan(1),kind:K.FAN,cand:324000,rect:[-512,0,512,230],scale:[.7,1.6],mat:0,sway:.18,trans:.35,maxD:130,lod:60,shadow:1,tilt:.1,dens:1},
- {name:'leather',mesh:()=>FLORA_MESH.leather(),kind:K.LEATHER,cand:110000,rect:[-512,-180,512,45],scale:[.5,1.3],mat:3,sway:.15,trans:.15,maxD:110,lod:50,shadow:1,tilt:.6,dens:1},
+ {name:'leather',mesh:()=>FLORA_MESH.leather(),kind:K.LEATHER,cand:110000,rect:[-512,-180,512,45],scale:[.5,1.3],mat:3,sway:.15,trans:.15,maxD:110,lod:50,shadow:1,tilt:.15,dens:1},
  {name:'anemoneA',mesh:()=>FLORA_MESH.anemone(0),kind:K.ANEM,cand:144000,rect:[-512,-220,512,30],scale:[.7,1.4],mat:5,sway:.5,trans:.7,maxD:70,lod:30,shadow:0,tilt:.7,dens:1},
  {name:'anemoneB',mesh:()=>FLORA_MESH.anemone(1),kind:K.ANEM,cand:90000,rect:[-512,-220,512,30],scale:[.7,1.3],mat:5,sway:.5,trans:.7,maxD:70,lod:30,shadow:0,tilt:.7,dens:1},
  {name:'softA',mesh:()=>FLORA_MESH.softcoral(0),kind:K.LEATHER,cand:200000,rect:[-512,-160,512,120],scale:[.8,1.6],mat:6,sway:.2,trans:.5,maxD:90,lod:35,shadow:0,tilt:.4,dens:1},
@@ -823,7 +823,7 @@ const SPECIES=[
  {name:'whipA',mesh:()=>FLORA_MESH.whip(0),kind:K.WHIP,cand:270000,rect:[-512,0,512,230],scale:[.7,1.5],mat:0,sway:.35,trans:.2,maxD:100,lod:45,shadow:0,tilt:.1,dens:1},
  {name:'whipB',mesh:()=>FLORA_MESH.whip(1),kind:K.WHIP,cand:180000,rect:[-512,0,512,230],scale:[.7,1.4],mat:0,sway:.35,trans:.2,maxD:100,lod:45,shadow:0,tilt:.1,dens:1},
  /* v8 shallow-reef additions (indices 27+) */
- {name:'finger',mesh:()=>FLORA_MESH.finger(),kind:K.SCORAL,cand:340000,rect:[-512,-290,512,30],scale:[.6,1.6],mat:3,sway:0,trans:0,maxD:110,lod:50,shadow:1,tilt:.5,dens:1},
+ {name:'finger',mesh:()=>FLORA_MESH.finger(),kind:K.SCORAL,cand:50000,rect:[-512,-290,512,30],scale:[.55,1.0],mat:3,sway:0,trans:0,maxD:110,lod:50,shadow:1,tilt:.1,dens:1},
  {name:'knob',mesh:()=>FLORA_MESH.knob(),kind:K.SCORAL,cand:400000,rect:[-512,-290,512,30],scale:[.6,1.5],mat:3,sway:0,trans:0,maxD:100,lod:45,shadow:1,tilt:.5,dens:1},
  {name:'tableTier',mesh:()=>FLORA_MESH.tableTier(),kind:K.TABLE,cand:60000,rect:[-512,-90,512,50],scale:[.6,1.2],mat:3,sway:0,trans:0,maxD:160,lod:90,shadow:1,tilt:.1,dens:1},
  {name:'bushy',mesh:()=>FLORA_MESH.bushy(),kind:K.SCORAL,cand:80000,rect:[-512,-290,512,60],scale:[.6,1.2],mat:6,sway:.15,trans:.5,maxD:100,lod:45,shadow:1,tilt:.4,dens:1},
@@ -897,6 +897,11 @@ fn rule(kind:u32,p:vec2f,h:f32,n:vec3f,m:vec4f)->f32{
   let n=normalize(vec3f(hb(p-vec2f(e,0))-hb(p+vec2f(e,0)),2.0*e,hb(p-vec2f(0,e))-hb(p+vec2f(0,e))));
   let m=M[idx(p)];
   var pr=rule(S.kind,p,h,n,m)*worldKeep(p,h);
+  { let sp0=u32(S.mt.z); // v48 (Yumi: the floor full of cauliflower soft corals looked odd -> spread them out, more variety)
+    if(sp0>=14u&&sp0<=16u){pr*=mix(0.14,0.85,smoothstep(0.52,0.68,fbm2(p*0.09+vec2f(f32(sp0)*5.3,17.0),3)));} // a few loose groups instead of a carpet
+    if(sp0==27u){pr*=0.3*smoothstep(0.55,0.66,fbm2(p*0.05+vec2f(3.0,61.0),3));} // tube sponges: an occasional cluster, not a forest
+    if(sp0==28u||sp0==32u||sp0==33u||sp0==34u||sp0==12u||sp0==13u||sp0==7u||sp0==19u){pr*=mix(1.0,1.7,1.0-smoothstep(8.0,14.0,-h));} // finger, cauliflower, lettuce, disc, zoanthid, anemone, brain, tube corals fill in
+  }
   let cor=S.mat!=1u&&S.mat!=4u;
   if(cor){ // meandering sand channels + each species dominating its own patches -> less repetition, open gaps
     let cn=fbm2(p*0.028+vec2f(71.0,5.0),3);
@@ -1038,6 +1043,9 @@ fn reefPal(si:u32,h:f32,xz:vec2f)->RP{
 var W=array<vec3f,4>(vec3f(0.90,0.46,0.24),vec3f(0.76,0.36,0.16),vec3f(0.92,0.58,0.24),vec3f(0.92,0.52,0.32)); // caramel / chestnut / jasmine / light caramel, pre-shifted red so blue-green water does not turn them olive
       let wi=min(u32(fract(cc*3.1+f32(si)*0.21)*4.0),3u);
       r.b=W[wi]*mix(0.85,1.05,fract(h*5.3));r.t=mix(W[(wi+1u+u32(fract(h*7.0)*2.0))%4u],vec3f(1.0),0.1);}}
+  if(si==27u){let P=array<vec3f,4>(vec3f(0.80,0.44,0.44),vec3f(0.70,0.42,0.56),vec3f(0.84,0.50,0.42),vec3f(0.74,0.40,0.50));let a=min(u32(fract(h*7.3)*4.0),3u);r.b=P[a];r.t=mix(P[(a+1u)%4u],vec3f(1.0,0.82,0.8),0.2);r.w=0.9;} // v48 tube sponges: salmon / rose / lilac-rose
+  if(si==11u){r.b=mix(vec3f(0.90,0.50,0.44),vec3f(0.94,0.60,0.50),fract(h*5.1));r.t=vec3f(0.97,0.88,0.82);r.w=0.9;} // v48 leather toadstools: salmon with a pale ruffled rim
+  if(si==12u||si==13u){let P=array<vec3f,3>(vec3f(0.86,0.36,0.58),vec3f(0.92,0.46,0.66),vec3f(0.82,0.40,0.52));r.b=P[min(u32(fract(h*3.3)*3.0),2u)];r.t=vec3f(0.98,0.62,0.78);r.w=0.85;} // v48 anemones: magenta-pink like the clownfish reference
   return r;}
 fn hueRot(c:vec3f,a:f32)->vec3f{ // rotate hue around the grey axis (Rodrigues)
   let k=vec3f(0.57735);let ca=cos(a);return max(c*ca+cross(k,c)*sin(a)+k*dot(k,c)*(1.0-ca),vec3f(0.0));}
@@ -1102,6 +1110,7 @@ fn xform(v:VI,iid:u32,shadow:bool)->VO{
     let pit=(1.0-smoothstep(pr0*0.5,pr0,length(cell)))*(1.0-smoothstep(0.07,0.22,fw))*step(0.25,ch); // cups vanish well before they reach pixel size: no stipple grid
     let v2=vn3(lp*13.0);
     hgt=v2*0.5+vn3(lp*5.0)*3.0-pit*0.6;bk=0.009; // nodules + cups
+    if(u32(S.mt.z)==27u){let s1=vn3(lp*26.0);let s2=vn3(lp*64.0);hgt=s1*1.4+s2*0.7+vn3(lp*8.0)*1.2;bk=0.03;alb*=0.8+0.3*s2;ao*=0.78+0.22*s1;} // v48 tube sponge: coarse knobbly crust, not smooth plastic
     let dead=smoothstep(0.7,0.86,vn3(i.wp*0.45+vec3f(17.0)))*0.25; // patches of algae-covered dead skeleton
     alb*=(0.8+0.32*mot)*(0.88+0.2*v2)*mix(1.0,0.7,pit*min(kf,1.0));ao*=mix(1.0,0.78,pit*min(kf,1.0))*(0.85+0.15*v2);
     alb=mix(alb,vec3f(0.50,0.38,0.38)*(0.8+0.4*v2),dead);}
@@ -1138,7 +1147,7 @@ fn xform(v:VI,iid:u32,shadow:bool)->VO{
     let mx2=max(alb.r,max(alb.g,alb.b));alb*=min(1.0,select(select(0.94,0.76,u32(S.mt.z)==6u||u32(S.mt.z)==29u),0.7,S.mat==6u)/max(mx2,1e-3));if(S.mat==6u){alb=max(mix(vec3f(dot(alb,vec3f(0.3,0.55,0.15))),alb,1.3),vec3f(0.0));}}} // soft-coral caps stay Pink Mist under the sun, not cream // keep reef colours vivid // darker shaded bases, lit growing tips
   if(coral){let dn=smoothstep(0.05,-0.6,ng.y)*select(0.35,0.75,S.kind==3u||u32(S.mt.z)==11u); // shaded undersides: dull brown tissue, no pale plate bottoms
     alb=mix(alb,vec3f(0.19,0.09,0.11)*(0.8+0.4*mot),dn);ao*=1.0-dn*0.4;}
-  if(u32(S.mt.z)==8u||u32(S.mt.z)==7u||u32(S.mt.z)==11u||u32(S.mt.z)==27u){ // v47 (Yumi: boulders too yellow, tops flashed white): massive domes are muted sand-rose, never bright yellow
+  if(u32(S.mt.z)==8u||u32(S.mt.z)==7u){ // v47 (Yumi: boulders too yellow, tops flashed white): massive domes are muted sand-rose, never bright yellow
     let l3=dot(alb,vec3f(0.3,0.55,0.15));let tg=mix(vec3f(0.90,0.50,0.44),vec3f(0.86,0.54,0.46),vn3(lp*0.35))*(0.85+0.3*vn3(lp*2.2)); // warm tan / rose with soft mottling
     alb=mix(alb,tg*(max(l3,0.05)/dot(tg,vec3f(0.3,0.55,0.15))),0.75); // sand-rose / peach domes (red pre-shifted: caramel turned yellow under the water)
     alb*=min(1.0,0.66/max(max(alb.r,max(alb.g,alb.b)),1e-3));}
@@ -1424,12 +1433,12 @@ fn ign(p:vec2f)->f32{return fract(52.9829189*fract(dot(p,vec2f(0.06711056,0.0058
   let R=clamp(dc*0.08,0.5,2.0);
   let up=select(vec3f(0.0,1.0,0.0),vec3f(1.0,0.0,0.0),abs(n.y)>0.9);
   let tx=normalize(cross(up,n));let ty=cross(n,tx);
-  let hp=vec2u(i.pos.xy);let rot=f32((hp.x*1973u+hp.y*9277u+(hp.x*hp.y)*26699u)&1023u)/1023.0*6.2831; // white-noise rotation: blurs out without stripes
+  let wq=floor(p*22.0);let rot=fract(sin(dot(wq,vec3f(12.9898,78.233,37.719)))*43758.5453)*6.2831;let wj=fract(sin(dot(wq,vec3f(39.35,11.13,83.71)))*24634.6345); // v48 (Yumi: stones kept changing as you swim): AO noise is pinned to the surface in world space, so it no longer crawls across big domes when the camera moves // white-noise rotation: blurs out without stripes
   var occ=0.0;let N=16;
   for(var k=0;k<N;k++){
     let fk=f32(k);let a=fk*2.39996+rot;let r=sqrt((fk+0.5)/f32(N));
     let h=sqrt(max(1.0-r*r,0.0));
-    let sc=mix(0.15,1.0,fract(fk*0.618+ign(i.pos.yx)));
+    let sc=mix(0.15,1.0,fract(fk*0.618+wj));
     let s=p+(tx*cos(a)*r+ty*sin(a)*r+n*(h*0.85+0.15))*R*sc;
     let c=G.vp*vec4f(s,1.0);if(c.w<=0.0){continue;}
     let uv=vec2f(c.x/c.w*0.5+0.5,0.5-c.y/c.w*0.5);
