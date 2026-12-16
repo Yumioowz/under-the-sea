@@ -24,4 +24,4 @@ A browser with WebGPU: Chrome or Edge 113+, or Safari 26 (macOS 26) and later.
 | H | Hide help |
 
 ## Credits
-Creature models come from Sketchfab under CC BY 4.0. The full list of models and authors is in the game under "Model credits" on the title screen.
+Creature models come from Sketchfab under CC BY 4.0 or CC BY-NC 4.0 (the manta ray, hammerhead shark, whale shark and orca models are non-commercial; this is a free portfolio project). The full list of models, authors and licences is in the game under "Model credits" on the title screen.
