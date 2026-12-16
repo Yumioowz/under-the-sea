@@ -649,15 +649,15 @@ const FLORA_MESH={
     let cs=7919+variant*131;const cr=(a,b2)=>{cs=(Math.imul(cs,1664525)+1013904223)>>>0;return a+(b2-a)*cs/4294967296;}; // corallites use their own random stream so the far mesh (no corallites) keeps the same branch shapes
     const rec=(p,dir,len,rad,d,t0)=>{const pts=[p];let q=p,dd=dir;for(let k=0;k<3;k++){dd=v3.norm(v3.add(dd,[rr(-.18,.18),.06,rr(-.18,.18)]));q=v3.add(q,v3.mul(dd,len/3));pts.push(q);}
       const tEnd=t0+(1-t0)*.45,r1=rad*(d>0?.74:.42);
-      m.add(tube(pts,[rad,r1],{rs:8,seg:6,dome:d>0?0:.9,tip:.05,col:t=>mixc(base,tips,Math.pow(lerp(t0,tEnd,t),1.6)),aux:t=>[d>0?0:smooth(.72,1,t),lerp(.45,1,lerp(t0,tEnd,t))]}));
-      if(!LO){const nc=Math.max(3,Math.round(len/(d>0?.03:.024))); // radial corallites: little tubular cups pointing up and out along the branch
+      m.add(tube(pts,[rad,r1],{rs:LO?3:6,seg:4,dome:(d>0||LO)?0:.9,tip:.3,col:t=>mixc(base,tips,Math.pow(lerp(t0,tEnd,t),1.6)),aux:t=>[d>0?0:smooth(.72,1,t),lerp(.45,1,lerp(t0,tEnd,t))]}));
+      if(!LO){const nc=Math.max(2,Math.round(len/(d>0?.07:.045))); // radial corallites: little tubular cups pointing up and out along the branch
         for(let k=0;k<nc;k++){const t=cr(.08,.94),c=catmull(pts,t),T=v3.norm(v3.sub(catmull(pts,Math.min(t+.05,1)),catmull(pts,Math.max(t-.05,0))));
           let sd=v3.cross(T,[cr(-1,1),cr(-1,1),cr(-1,1)]);if(v3.len(sd)<1e-3)continue;sd=v3.norm(sd);const rr0=lerp(rad,r1,t);
           const o=v3.add(c,v3.mul(sd,rr0*.75)),od=v3.norm(v3.add(v3.mul(sd,.75),v3.mul(T,.65)));const cl=cr(1.1,1.9)*rr0;
           const tc=Math.pow(lerp(t0,tEnd,t),1.6);
-          m.add(tube([o,v3.add(o,v3.mul(od,cl))],[rr0*.42,rr0*.34],{rs:4,seg:1,tip:.05,col:()=>mixc(base,tips,Math.min(1,tc+.25)),aux:()=>[d>0?0:smooth(.72,1,t)*.6,lerp(.5,1,lerp(t0,tEnd,t))]}));}}
-      if(d>0){const nb=rnd()<.5?2:3;for(let k=0;k<nb;k++){const nd=v3.norm(v3.add(dd,[rr(-.9,.9),rr(.0,.4),rr(-.9,.9)]));rec(v3.add(q,v3.mul(dd,-len*.1)),nd,len*rr(.7,.88),r1,d-1,tEnd);}}};
-    const ns=LO?3:6;for(let s=0;s<ns;s++)rec([rr(-.16,.16),0,rr(-.16,.16)],v3.norm([rr(-.6,.6),1,rr(-.6,.6)]),rr(.3,.46),.03,2,0);return m;},
+          m.add(tube([o,v3.add(o,v3.mul(od,cl))],[rr0*.42,rr0*.34],{rs:3,seg:1,tip:.05,col:()=>mixc(base,tips,Math.min(1,tc+.25)),aux:()=>[d>0?0:smooth(.72,1,t)*.6,lerp(.5,1,lerp(t0,tEnd,t))]}));}}
+      if(d>0){const nb=rnd()<.35?2:3;for(let k=0;k<nb;k++){const nd=v3.norm(v3.add(dd,[rr(-.9,.9),rr(.0,.4),rr(-.9,.9)]));rec(v3.lerp(p,q,rr(.55,.95)),nd,len*rr(.62,.82),r1,d-1,tEnd);}}};
+    const ns=7;for(let s=0;s<ns;s++){const a=s/ns*TAU+rr(-.3,.3),o=rr(.02,.2);rec([Math.cos(a)*o,0,Math.sin(a)*o],v3.norm([Math.cos(a)*rr(.3,.9),1,Math.sin(a)*rr(.3,.9)]),rr(.2,.32),.028,2,0);}return m;}, // v52 (Yumi: staghorn looked like bare trees from afar): a dense, spreading thicket of shorter branches from many points, no single trunk; same stem count on both LODs so shapes match
   table(){const m=new Mesh();const top=L(0x8c7a56),edge=L(0xc8b48c),under=L(0x5a5038);
     m.add(tube([[0,0,0],[.03,.2,0],[0,.4,.01]],[.08,.055],{rs:8,seg:4,capEnd:false,col:()=>under,aux:()=>[0,.4]}));
     const R=1,rings=LO?3:8,seg=LO?24:56,H=.44;const ph1=rr(0,TAU),ph2=rr(0,TAU);const rimR=[];for(let j=0;j<seg;j++){const a=j/seg*TAU;rimR.push(R*(1+.16*Math.sin(a*3+ph1)+.1*Math.sin(a*5+ph2)+.06*Math.sin(a*11+ph1*2)+.3*(vnoise(Math.cos(a)*4+ph2,Math.sin(a)*4,1)-.5)-.22*Math.pow(Math.max(0,Math.sin(a*2+ph2*3)),12)));} // lobed, notched rim
@@ -676,12 +676,20 @@ const FLORA_MESH={
       return [rm*(1+.1*(fbm3(v[0]*2.5,v[1]*2.5,v[2]*2.5,3)-.5)+.08*Math.pow(vnoise(v[0]*7+2,v[1]*7,v[2]*7),2)),r1-r2];};
     return icosphere(4,{deform:v=>{const r=R(v)[0];return [v[0]*r,Math.max(v[1]*r,-.1)*.75,v[2]*r];},
       col:v=>mixc(L(0xa58d62),L(0x8f7a86),smooth(.4,.7,fbm3(v[0]*1.5+7,v[1]*1.5,v[2]*1.5,2))),aux:v=>{const cr=1-smooth(0,.1,R(v)[1]);return [0,lerp(.3,1,smooth(-.2,.7,v[1]))*(1-.5*cr*smooth(-.1,.3,v[1]))];}});},
-  seafan(variant){const m=new Mesh();const col=[L(0xb02a6a),L(0xe0501e),L(0xd87a20)][variant%3],tip=mixc(col,[1,1,1],.3);
-    const rec=(p,dir,len,rad,d)=>{const pts=[p];const show=!LO||d>=1; // far LOD draws the same fan minus its finest twig level (same random stream, so no shape pop)
+  seafan(variant){const m=new Mesh();const col=[L(0xb02a6a),L(0xe0501e),L(0xd87a20)][variant%3],tip=mixc(col,[1,1,1],.3);const NODES=[];let bid=0;
+    const rec=(p,dir,len,rad,d,pid=-1)=>{const pts=[p];const id=bid++;const show=!LO||d>=1; // far LOD draws the same fan minus its finest twig level (same random stream, so no shape pop)
       let q=p,dd=dir;for(let k=0;k<3;k++){dd=v3.norm(v3.add(dd,[rr(-.12,.12),.04,0]));q=v3.add(q,v3.mul(dd,len/3));pts.push(q);}
-      if(show)m.add(tube(pts,[rad,rad*.8],{rs:5,seg:5,dome:1,col:t=>mixc(col,tip,smooth(0,1.1,q[1])),aux:t=>{const y=pts[0][1]+(q[1]-pts[0][1])*t;return [Math.pow(clamp(y/1.05,0,1),1.3),lerp(.55,1,clamp(y,0,1))];}}));
-      if(d>0){for(const s of [-1,1]){const a=s*rr(.25,.55);const nd=[dd[0]*Math.cos(a)-dd[1]*Math.sin(a),dd[0]*Math.sin(a)+dd[1]*Math.cos(a),0];rec(q,v3.norm(nd),len*rr(.72,.88),rad*.78,d-1);}}};
-    rec([0,0,0],[0,1,0],.22,.017,6);return m;}, // v51: rounder, slimmer gorgonian branches (big fans were faceted triangular beams up close)
+      if(d<=3){NODES.push({p:catmull(pts,.5),id,pid,r:rad*.8,y:q[1]},{p:q,id,pid,r:rad*.7,y:q[1]});}
+      if(show)m.add(tube(pts,[rad,rad*.8],{rs:LO?3:(d>=4?8:4),seg:3,dome:(d===0&&!LO)?1:0,tip:.3,col:t=>mixc(col,tip,smooth(0,1.1,q[1])),aux:t=>{const y=pts[0][1]+(q[1]-pts[0][1])*t;return [Math.pow(clamp(y/1.05,0,1),1.3),lerp(.55,1,clamp(y,0,1))];}}));
+      if(d>0){for(const s of [-1,1]){const a=s*rr(.32,.7);const nd=[dd[0]*Math.cos(a)-dd[1]*Math.sin(a),dd[0]*Math.sin(a)+dd[1]*Math.cos(a),0];rec(q,v3.norm(nd),len*(d===6?rr(1.5,1.9):rr(.78,.92)),rad*.7,d-1,id);}}}; // v52: short stalk, then a broad rounded fan (was a tall V-shaped tree)
+    rec([0,0,0],[0,1,0],.1,.017,6);
+    if(!LO){ // v52 (Yumi: flat net-like fans): fine cross-links between neighbouring twigs turn the open tree into the mesh lattice of a real sea fan (deterministic: no rnd, so the far mesh keeps the same branches)
+      const deg=new Array(NODES.length).fill(0),MXD=3;
+      for(let a=0;a<NODES.length;a++){if(deg[a]>=MXD)continue;let best=-1,bd=.07;
+        for(let b=0;b<NODES.length;b++){if(b===a||NODES[b].id===NODES[a].id||NODES[b].pid===NODES[a].id||NODES[a].pid===NODES[b].id||NODES[a].pid===NODES[b].pid||deg[b]>=MXD)continue;const dd=v3.len(v3.sub(NODES[a].p,NODES[b].p));if(dd>.012&&dd<bd){bd=dd;best=b;}}
+        if(best<0)continue;deg[a]++;deg[best]++;const A=NODES[a],B=NODES[best],rr2=Math.min(A.r,B.r)*.38,yy=(A.y+B.y)/2;
+        m.add(tube([A.p,B.p],[rr2,rr2],{rs:3,seg:1,capEnd:false,col:()=>mixc(col,tip,smooth(0,1.1,yy)),aux:()=>[Math.pow(clamp(yy/1.05,0,1),1.3),lerp(.55,1,clamp(yy,0,1))]}));}}
+    return m;}, // v51: rounder, slimmer gorgonian branches (big fans were faceted triangular beams up close)
   leather(){const ph=rr(0,TAU),ph2=rr(0,TAU),f1=6+Math.floor(rnd()*3); // v48 (Yumi ref): leather toadstool: thick stalk, broad cap whose rim folds into deep ruffles, pale edge
     return lathe([[.09,0],[.095,.14],[.1,.28],[.16,.33],[.27,.36],[.38,.39],[.45,.42],[.44,.445],[.36,.45],[.22,.455],[.001,.46]],LO?20:56,{
     deform:(x,y,z,a,t)=>{const r=Math.hypot(x,z);const e=smooth(.12,.45,r);const w=1+.06*Math.sin(a*3+ph);return [x*w,y+(.11*Math.sin(a*f1+ph)+.05*Math.sin(a*(f1*2+1)+ph2))*e*e,z*w];},
@@ -703,10 +711,10 @@ const FLORA_MESH={
   seagrassB(){const m=new Mesh();const nb=6;for(let b=0;b<nb;b++){const d=rr(0,TAU),r=rr(0,.05);
     bladeMesh(m,[Math.cos(d)*r,0,Math.sin(d)*r],rr(.55,1.0),rr(.012,.02),rr(.25,.6),d,L(0x3e6a2a),mixc(L(0x8ab04a),L(0xb0b860),rnd()),5,rr(-.8,.8));}
     return m;},
-  softcoral(variant){const m=new Mesh();const pal=[[L(0x9a1830),L(0xff4a58)],[L(0xb04410),L(0xff8a3a)],[L(0xa01868),L(0xff62a8)]][variant%3]; // carnation soft coral: red / orange / magenta
+  softcoral(variant){const m=new Mesh();const pal=[[L(0x9a1830),L(0xff4a58)],[L(0xb04410),L(0xff8a3a)],[L(0xa83a5a),L(0xff92b8)]][variant%3]; // carnation soft coral: red / orange / magenta
     const lobe=(o,r)=>{ // v51: each twig tip carries a tight cluster of small polyp balls (carnation coral), not one smooth blob; same rnd count on both LODs
-      for(let b=0;b<4;b++){const d=b?v3.norm([rr(-1,1),rr(-.2,1),rr(-1,1)]):[0,1,0],rb=r*(b?rr(.5,.68):.72),c=v3.add(o,v3.mul(d,b?r*.55:r*.15));const ph=rr(0,TAU);
-        m.add(icosphere(LO?1:2,{deform:v=>{const k=1+.12*Math.sin(v[0]*5+ph)*Math.sin(v[2]*5+ph);return [c[0]+v[0]*rb*k,c[1]+v[1]*rb*k*.9,c[2]+v[2]*rb*k];},col:()=>mixc(pal[0],pal[1],.75),aux:()=>[.9,1]}));}};
+      for(let b=0;b<3;b++){const d=b?v3.norm([rr(-1,1),rr(-.2,1),rr(-1,1)]):[0,1,0],rb=r*(b?rr(.5,.68):.72),c=v3.add(o,v3.mul(d,b?r*.55:r*.15));const ph=rr(0,TAU);
+        if(!(LO&&b===2))m.add(icosphere(LO?0:1,{deform:v=>{const k=1+.12*Math.sin(v[0]*5+ph)*Math.sin(v[2]*5+ph);return [c[0]+v[0]*rb*k,c[1]+v[1]*rb*k*.9,c[2]+v[2]*rb*k];},col:()=>mixc(pal[0],pal[1],.75),aux:()=>[.9,1]}));}};
     const rec=(p,dir,len,rad,d)=>{const q=v3.add(p,v3.mul(dir,len));const mid=v3.add(v3.mul(v3.add(p,q),.5),[rr(-.02,.02),0,rr(-.02,.02)]);
       m.add(tube([p,mid,q],[rad,rad*.75],{rs:LO?4:6,seg:LO?2:3,tip:d>0?.2:1,col:t=>mixc(pal[0],pal[1],d>0?.2:.5),aux:t=>[(3-d)/3*.6*t,lerp(.55,1,(3-d)/3)]}));
       if(d>0){const n=2+Math.floor(rnd()*2);for(let k=0;k<n;k++){const nd=v3.norm(v3.add(dir,[rr(-.8,.8),rr(.1,.5),rr(-.8,.8)]));rec(q,nd,len*rr(.6,.8),rad*.7,d-1);}}
@@ -734,9 +742,9 @@ const FLORA_MESH={
     return m;},
   knob(){const m=new Mesh();const base=L(0x7a5a3a),tip=L(0xe8d8c0); // v51: cauliflower coral (Pocillopora): a compact rounded head of many short, thick, flattened-tip branchlets (warty verrucae come from the shader)
     const rec=(p,dir,len,rad,d,t0)=>{const q=v3.add(p,v3.mul(dir,len));const t1=t0+(1-t0)*.5;
-      m.add(tube([p,v3.lerp(p,q,.5),q],[rad,rad*(d>0?.9:1.1)],{rs:7,seg:3,dome:d>0?0:.55,tip:.3,col:t=>mixc(base,tip,Math.pow(lerp(t0,t1,t),1.4)),aux:t=>[0,lerp(.4,1,lerp(t0,t1,t))]}));
+      m.add(tube([p,v3.lerp(p,q,.5),q],[rad,rad*(d>0?.9:1.1)],{rs:LO?3:6,seg:2,tip:d>0?.4:.6,col:t=>mixc(base,tip,Math.pow(lerp(t0,t1,t),1.4)),aux:t=>[0,lerp(.4,1,lerp(t0,t1,t))]}));
       if(d>0){const nb=3;for(let k=0;k<nb;k++){const nd=v3.norm(v3.add(dir,[rr(-.7,.7),rr(0,.45),rr(-.7,.7)]));rec(v3.lerp(p,q,.85),nd,len*rr(.55,.75),rad*.8,d-1,t1);}}};
-    const ns=9;for(let s=0;s<ns;s++){const a=s/ns*TAU+rr(-.3,.3),o=rr(.02,.1);rec([Math.cos(a)*o,0,Math.sin(a)*o],v3.norm([Math.cos(a)*rr(.3,.8),1,Math.sin(a)*rr(.3,.8)]),rr(.1,.14),.026,2,0);}return m;},
+    const ns=7;for(let s=0;s<ns;s++){const a=s/ns*TAU+rr(-.3,.3),o=rr(.02,.1);rec([Math.cos(a)*o,0,Math.sin(a)*o],v3.norm([Math.cos(a)*rr(.3,.8),1,Math.sin(a)*rr(.3,.8)]),rr(.1,.14),.026,2,0);}return m;},
   tableTier(){const m=new Mesh();const n=2+Math.floor(rnd()*2); // tiered tables on one trunk, like layered shelves
     const top=.12+(n-1)*.3+.1;m.add(tube([[0,0,0],[.03,top*.5,0],[0,top,.02]],[.06,.035],{rs:7,seg:5,capEnd:false,col:()=>L(0x5a5038),aux:()=>[0,.4]}));
     for(let k=0;k<n;k++){const s=1-k*.3,y=.12+k*.3;m.add(FLORA_MESH.table(),{p:p=>[p[0]*s+rr(-.01,.01)*0+(k?.08:0),p[1]*.7+y,p[2]*s],n:n=>n});}
@@ -986,7 +994,7 @@ fn rule(kind:u32,p:vec2f,h:f32,n:vec3f,m:vec4f)->f32{
   var sc=mix(S.sc.x,S.sc.y,pow(r2.y,1.6));
   if(cor){sc*=mix(0.65,select(1.55,1.0,S.kind==3u||S.kind==5u||S.kind==7u),smoothstep(0.25,0.75,vn2(p*0.09+vec2f(S.lo.z*3.1,9.0))));} // tall and low stands side by side
   var rotY=r2.y*6.2831*37.0;
-  if(S.kind==6u){rotY=(r2.y-0.5)*0.6;sc*=mix(1.0,1.55,reefZone(p.y-reefEdge(p.x)))*mix(1.0,1.3,1.0-smoothstep(-6.0,0.0,p.y-reefEdge(p.x)));} // big lacy gorgonian fans on the reef, like the references
+  if(S.kind==6u){rotY=(r2.y-0.5)*0.6;sc*=mix(1.0,1.3,reefZone(p.y-reefEdge(p.x)))*mix(1.0,1.15,1.0-smoothstep(-6.0,0.0,p.y-reefEdge(p.x)));} // v52: fans a bit smaller so they read as fans, not a forest of trees // big lacy gorgonian fans on the reef, like the references
   if(cor){sc*=mix(0.78,1.25,fract(r2.x*53.1));}
   if(cor){let fgs=max(1.0-smoothstep(3.0,5.5,length(p-vec2f(0.0,203.0))),1.0-smoothstep(3.0,8.0,length(p-vec2f(22.0,217.0))))*smoothstep(0.72,0.9,n.y);let sf=u32(S.lo.z);sc*=mix(1.0,select(0.5,1.15,sf>=14u&&sf<=16u),fgs);} // close to the comparison lenses: many small colonies, no giants
   if(cor&&(S.kind==4u||S.kind==18u)){sc*=1.0+0.5*reefZone(p.y-reefEdge(p.x));}
@@ -1192,7 +1200,7 @@ fn xform(v:VI,iid:u32,shadow:bool)->VO{
   {let mg=smoothstep(0.15,0.45,min(alb.r,alb.b)-alb.g);alb*=1.0-0.38*mg;} // hot magenta reads lit, not emissive
   if(coral){let shd=1.0-smoothstep(3.0,10.0,-i.wp.y);alb*=mix(mix(0.4,0.65,shd),1.0,smoothstep(0.4,0.95,i.a.y));alb=max(mix(vec3f(dot(alb,vec3f(0.3,0.55,0.15))),alb,1.4),vec3f(0.0));{let l2=dot(alb,vec3f(0.3,0.55,0.15));let mx=max(alb.r,max(alb.g,alb.b));let sa=(mx-min(alb.r,min(alb.g,alb.b)))/max(mx,1e-3);alb=mix(alb,vec3f(l2),clamp((sa-0.88)/max(sa,1e-3),0.0,0.6)); // v40: Yumi wants more vivid (still no neon)
     let sa2=max(sa,0.04);if(sa2<0.6){alb=max(mix(vec3f(l2),alb,min(0.6/sa2,2.6)),vec3f(0.0));} // pastel, not bleached: lift weak colour to swatch saturation
-    let mx2=max(alb.r,max(alb.g,alb.b));alb*=min(1.0,select(select(0.94,0.76,u32(S.lo.z)==6u||u32(S.lo.z)==29u),0.7,S.mat==6u)/max(mx2,1e-3));if(S.mat==6u){alb=max(mix(vec3f(dot(alb,vec3f(0.3,0.55,0.15))),alb,1.3),vec3f(0.0));}}} // soft-coral caps stay Pink Mist under the sun, not cream // keep reef colours vivid // darker shaded bases, lit growing tips
+    let mx2=max(alb.r,max(alb.g,alb.b));alb*=min(1.0,select(select(0.94,0.76,u32(S.lo.z)==6u||u32(S.lo.z)==29u),0.7,S.mat==6u)/max(mx2,1e-3));if(S.mat==6u){alb=max(mix(vec3f(dot(alb,vec3f(0.3,0.55,0.15))),alb,1.12),vec3f(0.0));}}} // soft-coral caps stay Pink Mist under the sun, not cream // keep reef colours vivid // darker shaded bases, lit growing tips
   if(coral){let dn=smoothstep(0.05,-0.6,ng.y)*select(0.35,0.75,S.kind==3u||u32(S.lo.z)==11u); // shaded undersides: dull brown tissue, no pale plate bottoms
     alb=mix(alb,vec3f(0.19,0.09,0.11)*(0.8+0.4*mot),dn);ao*=1.0-dn*0.4;}
   if(u32(S.lo.z)==8u||u32(S.lo.z)==7u){ // v51: massive domes get real colony colours (realistic, pastel, not yellow, some cool) and darker, more saturated values so they read as living coral, not pale plaster
@@ -1205,6 +1213,7 @@ fn xform(v:VI,iid:u32,shadow:bool)->VO{
     alb*=mix(1.0,0.32,bv); // brain valleys: same hue, much darker (value contrast, not a second colour)
   }
   gCaus=select(1.0,0.5,coral);
+  if(coral||S.mat==5u){let md=smoothstep(0.2,0.5,min(alb.r,alb.b)-alb.g)*select(1.0,0.6,S.mat==5u);let lm=dot(alb,vec3f(0.3,0.55,0.15));alb=mix(alb,vec3f(lm),0.28*md)*(1.0-0.12*md);alb.b=mix(alb.b,alb.g,0.22*md);} // v52: hot magenta a notch softer, dimmer and warmer (rose), anemones less so (Yumi's own reference is magenta) // v52: hot magenta corals a notch softer and dimmer (read lit, not neon)
   { let mg=smoothstep(0.06,0.22,alb.b-alb.g)*smoothstep(0.12,0.3,alb.r-alb.g); // v49 (Yumi: slightly fluorescent): hot magenta / violet tissue pulled toward warm coral pink
     alb.b-=(alb.b-alb.g)*0.4*mg;}
   n=bumpN(n,i.wp,hgt,bk*kf);
