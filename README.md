@@ -32,5 +32,7 @@ On phones and tablets: Safari on iOS / iPadOS 26 or later, or an up-to-date Chro
 | ▲ / ▼ buttons | Up / Down |
 | Speaker button | Sound on / off |
 
+On iPhone, Safari can't hide its address bar for a web page. Swipe up on the title screen to shrink it, or tap Share → Add to Home Screen and open the game from the new icon to play full screen.
+
 ## Credits
 Creature models come from Sketchfab under CC BY 4.0 or CC BY-NC 4.0 (the manta ray, hammerhead shark, whale shark and orca models are non-commercial; this is a free portfolio project). The full list of models, authors and licences is in the game under "Model credits" on the title screen.
