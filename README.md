@@ -30,8 +30,7 @@ On phones and tablets: Safari on iOS / iPadOS 26 or later, or an up-to-date Chro
 | Left thumb (drag) | Swim |
 | Right thumb (drag) | Look |
 | ▲ / ▼ buttons | Up / Down |
-| » button | Sprint on / off |
-| Guide / Map / Sound | Field guide, map, sound |
+| Speaker button | Sound on / off |
 
 ## Credits
 Creature models come from Sketchfab under CC BY 4.0 or CC BY-NC 4.0 (the manta ray, hammerhead shark, whale shark and orca models are non-commercial; this is a free portfolio project). The full list of models, authors and licences is in the game under "Model credits" on the title screen.
