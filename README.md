@@ -8,6 +8,7 @@ Built with native WebGPU and WGSL, with no engine or framework. Corals, seagrass
 
 ## Requirements
 A browser with WebGPU: Chrome or Edge 113+, or Safari 26 (macOS 26) and later.
+On phones and tablets: Safari on iOS / iPadOS 26 or later, or an up-to-date Chrome on Android.
 
 ## Controls
 | Key | Action |
@@ -22,6 +23,15 @@ A browser with WebGPU: Chrome or Edge 113+, or Safari 26 (macOS 26) and later.
 | J | Field guide |
 | F | Dive light |
 | H | Hide help |
+
+### On a phone or tablet
+| Touch | Action |
+|---|---|
+| Left thumb (drag) | Swim |
+| Right thumb (drag) | Look |
+| ▲ / ▼ buttons | Up / Down |
+| » button | Sprint on / off |
+| Guide / Map / Sound | Field guide, map, sound |
 
 ## Credits
 Creature models come from Sketchfab under CC BY 4.0 or CC BY-NC 4.0 (the manta ray, hammerhead shark, whale shark and orca models are non-commercial; this is a free portfolio project). The full list of models, authors and licences is in the game under "Model credits" on the title screen.
