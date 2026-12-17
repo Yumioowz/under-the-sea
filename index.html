@@ -66,15 +66,15 @@ body:not(.playing) .hud{visibility:hidden}
 body.touch{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 .keys.tch,.rot{display:none}body.touch .keys.kb{display:none}body.touch .keys.tch{display:grid}
 #tc{position:fixed;inset:0;z-index:3;display:none;touch-action:none}body.touch.playing #tc{display:block}
-#stick{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:1.5px solid rgba(220,245,250,.35);background:radial-gradient(circle,rgba(4,22,30,.12),rgba(4,22,30,.32));pointer-events:none;opacity:.55;transition:opacity .25s}
-#stick.on{opacity:1}#knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(230,248,250,.42);border:1px solid rgba(255,255,255,.55);box-shadow:0 2px 10px rgba(0,20,40,.35)}
+#stick{position:absolute;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;border:1px solid rgba(220,245,250,.3);background:radial-gradient(circle,rgba(4,22,30,.06),rgba(4,22,30,.2));pointer-events:none;opacity:.3;transition:opacity .35s}
+#stick.used{opacity:0}#stick.on{opacity:.85;transition:opacity .1s}#knob{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(230,248,250,.38);border:1px solid rgba(255,255,255,.5);box-shadow:0 1px 6px rgba(0,20,40,.3)}
 .tb{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1.5px solid rgba(220,245,250,.38);background:rgba(4,22,30,.38);color:#eaf6f7;font:600 13px system-ui,sans-serif;letter-spacing:.04em;padding:0;touch-action:none;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .tb svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .tb.on{background:rgba(127,224,212,.38);border-color:rgba(160,250,235,.8)}
 #tUp,#tDn{width:58px;height:58px;right:calc(22px + env(safe-area-inset-right))}
 #tUp{bottom:calc(98px + env(safe-area-inset-bottom))}#tDn{bottom:calc(28px + env(safe-area-inset-bottom))}
 #ttop{position:absolute;top:calc(14px + env(safe-area-inset-top));align-items:center;right:calc(18px + env(safe-area-inset-right));display:flex;gap:8px}
-.ti{position:static;width:38px;height:38px}.ti svg{width:20px;height:20px}#tSnd .x{display:none}#tSnd.off .x{display:inline}#tSnd.off .w{display:none}body.touch #q,body.touch #qMenu{display:none!important}
+.ti{position:static;width:38px;height:38px}.ti svg{width:20px;height:20px}#tSnd .x{display:none}body.photo .hud,body.photo #ttop,body.photo .tb,body.photo #stick,body.photo #q{visibility:hidden!important}body.photo #toast.ph{visibility:visible!important}#toast.ph{font-size:15px;font-weight:500;letter-spacing:.04em;white-space:nowrap}#tSnd.off .x{display:inline}#tSnd.off .w{display:none}body.touch #q,body.touch #qMenu{display:none!important}
 .tt{position:static;height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:500}
 body.touch .keys{gap:8px 40px}body.touch .keys.tch{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 36px;width:auto}body.touch .keys b{min-width:0;margin-right:10px;font:600 12px system-ui,-apple-system,sans-serif;letter-spacing:.02em}
 body.touch #help,body.touch #fps,body.touch #tDex,body.touch #dcount,body.touch #dex{display:none!important}
@@ -95,7 +95,7 @@ body.iosbar .ios b{color:#fff;font-weight:600}body.iosbar.scrolled .ios .sw{disp
 <div id="tc"><div id="stick"><div id="knob"></div></div>
 <button class="tb" id="tUp" type="button" aria-label="Swim up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
 <button class="tb" id="tDn" type="button" aria-label="Swim down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
-<div id="ttop"><button class="tb tt" id="tDex" type="button">Guide</button><button class="tb ti" id="tSnd" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke-width="1.6"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div></div>
+<div id="ttop"><button class="tb tt" id="tDex" type="button">Guide</button><button class="tb ti" id="tCam" type="button" aria-label="Photo mode"><svg viewBox="0 0 24 24"><path d="M4 8.5h3l1.6-2.3h6.8L17 8.5h3v10H4z" stroke-width="1.8"/><circle cx="12" cy="13.3" r="3.3" stroke-width="1.8"/></svg></button><button class="tb ti" id="tSnd" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke-width="1.6"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div></div>
 <canvas class="hud" id="mini" width="344" height="344"></canvas>
 <div class="hud" id="depth"><div class="lab">DEPTH</div><span id="dnum">0.0</span><span>m</span><div id="zone">Sea surface</div><div id="zsub">Sea surface</div><div id="dcount"></div></div>
 <div class="hud" id="comp">N</div>
@@ -3046,7 +3046,7 @@ struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f};
   document.addEventListener('touchmove',e=>{if(started)e.preventDefault();},{passive:false});
   document.addEventListener('dblclick',e=>e.preventDefault());
   addEventListener('scroll',()=>{if(scrollY>40)document.body.classList.add('scrolled');},{passive:true});
-  {const tc=$('tc'),stick=$('stick'),knob=$('knob'),R=56;
+  {const tc=$('tc'),stick=$('stick'),knob=$('knob'),R=40; // v63 (Yumi): smaller stick, invisible when not touched (clean screenshots)
     const home=()=>{stick.style.left=(Math.max(90,innerWidth*.12))+'px';stick.style.top=(innerHeight-Math.max(100,innerHeight*.22))+'px';knob.style.transform='';stick.classList.remove('on');};home();addEventListener('resize',()=>{if(TCH.sid===null)home();});
     tc.addEventListener('pointerdown',e=>{if(e.target!==tc)return;e.preventDefault();
       if(e.clientX<innerWidth*.45&&TCH.sid===null){TCH.sid=e.pointerId;TCH.sx=e.clientX;TCH.sy=e.clientY;TCH.vx=TCH.vy=0;stick.style.left=e.clientX+'px';stick.style.top=e.clientY+'px';stick.classList.add('on');}
@@ -3055,7 +3055,7 @@ struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f};
     tc.addEventListener('pointermove',e=>{
       if(e.pointerId===TCH.sid){let dx=e.clientX-TCH.sx,dy=e.clientY-TCH.sy;const d=Math.hypot(dx,dy);if(d>R){dx*=R/d;dy*=R/d;}TCH.vx=dx/R;TCH.vy=dy/R;knob.style.transform=`translate(${dx}px,${dy}px)`;}
       else if(e.pointerId===TCH.lid){const s=.0062*SENS;player.yaw-=(e.clientX-TCH.lx)*s;player.pitch=clamp(player.pitch-(e.clientY-TCH.ly)*s,-1.45,1.45);TCH.lx=e.clientX;TCH.ly=e.clientY;}});
-    const end=e=>{if(e.pointerId===TCH.sid){TCH.sid=null;TCH.vx=TCH.vy=0;home();}if(e.pointerId===TCH.lid)TCH.lid=null;};
+    const end=e=>{if(e.pointerId===TCH.sid){TCH.sid=null;TCH.vx=TCH.vy=0;stick.classList.add('used');home();}if(e.pointerId===TCH.lid)TCH.lid=null;};
     tc.addEventListener('pointerup',end);tc.addEventListener('pointercancel',end);tc.addEventListener('lostpointercapture',end);
     const hold=(id,k)=>{const b=$(id);const on=e=>{e.preventDefault();e.stopPropagation();TCH[k]=true;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}};const off=()=>{TCH[k]=false;b.classList.remove('on');};
       b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);b.addEventListener('contextmenu',e=>e.preventDefault());};
@@ -3063,6 +3063,10 @@ struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f};
     const tap=(id,f)=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f($(id));});
     tap('tSnd',b=>{AUD.toggle();b.classList.toggle('off',!AUD.on);b.setAttribute('aria-label',AUD.on?'Sound on':'Sound off');});
     tap('tDex',()=>{dexRender();$('dex').hidden=!$('dex').hidden;});
+    const photo=on=>{document.body.classList.toggle('photo',on);const t=$('toast');t.classList.toggle('ph',on);clearTimeout(photo.t);if(on){showToast('Photo mode · tap to show controls');photo.t=setTimeout(()=>{t.classList.remove('on');toastT=0;},2000);}else{t.classList.remove('on');toastT=0;}};
+    tap('tCam',()=>photo(true)); // v63 (Yumi): photo mode button hides all UI for clean screenshots
+    let tapA=null;tc.addEventListener('pointerdown',e=>{if(e.target===tc)tapA=[e.pointerId,e.clientX,e.clientY,performance.now()];},true);
+    tc.addEventListener('pointerup',e=>{const a=tapA;tapA=null;if(!a||a[0]!==e.pointerId||!document.body.classList.contains('photo'))return;if(Math.hypot(e.clientX-a[1],e.clientY-a[2])<10&&performance.now()-a[3]<300)photo(false);},true);
     $('dex').addEventListener('pointerdown',e=>{if(e.pointerType==='touch')$('dex').hidden=true;});}
   if(MOB){document.querySelectorAll('#qMenu .lab').forEach(l=>{if(/Mouse/.test(l.textContent))l.textContent='Look sensitivity';});$('hint').textContent='Drag on the left to swim and on the right to look around. ▲ ▼ swim up and down.';const d=$('dex').querySelector('.sub');if(d)d.textContent='Swim close to a creature to log it. Tap to close.';}
 

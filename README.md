@@ -2,7 +2,7 @@
 
 A real-time underwater reef you can swim through in the browser: a coral reef, the open blue beyond the drop-off, and a sunken Atlantis.
 
-**Play:** https://yumioowz.github.io/under-the-sea/
+**Play:** https://yumiroom01-hue.github.io/under-the-sea/
 
 Built with native WebGPU and WGSL, with no engine or framework. Corals, seagrass, rocks and terrain are generated procedurally on the GPU.
 
